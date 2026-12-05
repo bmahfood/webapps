@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ShelfRadar" />
+  <title>ShelfRadar — Favorite Author & Upcoming Book Tracker</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- SheetJS (XLSX) CDN for genuine Excel/CSV parsing and export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* Smooth scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    /* Mobile bottom safe padding */
+    .pb-safe-nav {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+
+    /* Minimum 44px touch targets on mobile */
+    .touch-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    @keyframes pulse-subtle {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+    .animate-pulse-subtle {
+      animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Desktop & Mobile Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchTab('discover')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-200">
+          <i data-lucide="radar" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-none">ShelfRadar</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+              Weekly Radar
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5 hidden sm:block">Upcoming &amp; unread books by your favorite authors</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Tabs -->
+      <nav class="hidden md:flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/60 shrink-0" aria-label="Main Navigation">
+        <button onclick="switchTab('discover')" id="nav-desktop-discover" class="nav-tab-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap shrink-0 bg-white text-indigo-600 shadow-sm">
+          <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+          <span>Discover</span>
+          <span id="badge-desktop-discover" class="px-1.5 py-0.5 text-xs rounded-full bg-indigo-50 text-indigo-700 font-semibold">0</span>
+        </button>
+        <button onclick="switchTab('authors')" id="nav-desktop-authors" class="nav-tab-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap shrink-0 text-slate-600 hover:text-slate-900">
+          <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+          <span>My Authors</span>
+          <span id="badge-desktop-authors" class="px-1.5 py-0.5 text-xs rounded-full bg-slate-200/70 text-slate-700 font-semibold">0</span>
+        </button>
+        <button onclick="switchTab('read')" id="nav-desktop-read" class="nav-tab-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap shrink-0 text-slate-600 hover:text-slate-900">
+          <i data-lucide="book-check" class="w-4 h-4 shrink-0"></i>
+          <span>Already Read</span>
+          <span id="badge-desktop-read" class="px-1.5 py-0.5 text-xs rounded-full bg-slate-200/70 text-slate-700 font-semibold">0</span>
+        </button>
+        <button onclick="switchTab('import')" id="nav-desktop-import" class="nav-tab-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap shrink-0 text-slate-600 hover:text-slate-900">
+          <i data-lucide="upload-cloud" class="w-4 h-4 shrink-0"></i>
+          <span>Import &amp; Add</span>
+        </button>
+      </nav>
+
+      <!-- Right Sync / Account Status -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="sync-status-pill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-600 whitespace-nowrap shrink-0" title="Data sync status">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="sync-label">Ready</span>
+        </div>
+
+        <button id="auth-action-btn" onclick="openSyncModal()" class="touch-target px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors shadow-xs">
+          <i data-lucide="cloud" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+          <span id="auth-btn-text">Sync Devices</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-safe-nav md:pb-12">
+
+    <!-- Weekly Check Status Banner -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0 mt-0.5 sm:mt-0">
+            <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm sm:text-base font-semibold text-slate-900">Weekly New-Release Radar</h2>
+              <span id="radar-status-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                Active
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-500 mt-1">
+              <span>Last Checked: <strong id="last-checked-text" class="font-medium text-slate-700">Never</strong></span>
+              <span class="hidden sm:inline text-slate-300">•</span>
+              <span>Next Auto-Check: <strong id="next-check-text" class="font-medium text-slate-700">Add authors to start</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="downloadWeeklyICS()" class="touch-target flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-colors" title="Add recurring weekly reminder to Apple Calendar on iPhone & Mac">
+            <i data-lucide="calendar-plus" class="w-4 h-4 text-slate-600"></i>
+            <span>Weekly Reminder (.ics)</span>
+          </button>
+
+          <button id="check-now-btn" onclick="runWeeklyRadarCheck(true)" class="touch-target flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-sm shadow-indigo-200 transition-all">
+            <i data-lucide="refresh-cw" id="check-now-icon" class="w-4 h-4"></i>
+            <span id="check-now-label">Check Now</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Animated Progress Bar during API Checks -->
+      <div id="check-progress-container" class="hidden mt-4 pt-3.5 border-t border-slate-100">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-600 mb-1.5">
+          <span id="check-progress-text" class="truncate pr-2">Scanning catalog for new releases...</span>
+          <span id="check-progress-pct" class="text-indigo-600 font-semibold shrink-0">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div id="check-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: DISCOVERY FEED ("Upcoming & Unread")                           -->
+    <!-- ===================================================================== -->
+    <section id="view-discover" class="space-y-5">
+
+      <!-- Empty State when no authors are tracked -->
+      <div id="discover-empty-state" class="hidden bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-10 text-center max-w-2xl mx-auto shadow-xs">
+        <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="book-open-check" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-xl font-bold text-slate-900">Your Reading Radar is Ready</h3>
+        <p class="text-sm sm:text-base text-slate-600 mt-2 max-w-lg mx-auto leading-relaxed">
+          Import your Libby borrowing timeline, upload an Excel list, or add favorite authors manually. ShelfRadar will automatically find upcoming and unread books by those authors.
+        </p>
+
+        <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button onclick="switchTab('import')" class="touch-target w-full sm:w-auto px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Import Libby / Add Authors</span>
+          </button>
+          <button onclick="loadSampleProfile()" class="touch-target w-full sm:w-auto px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2">
+            <i data-lucide="wand-2" class="w-4 h-4 text-amber-500"></i>
+            <span>Load Sample Reader Profile</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Discovery Controls & Feed -->
+      <div id="discover-content" class="space-y-5">
+        <!-- Two-Row Spacious Toolbar Container -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-2xs">
+          <!-- Row 1: Category Filter Tabs with Distinct Count Pill Badges -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="setDiscoverFilter('all')" id="filter-pill-all" class="discover-pill touch-target px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 bg-slate-900 text-white shadow-xs transition-all">
+              <span>All Unread</span>
+              <span id="count-pill-all" class="px-2 py-0.5 rounded-full text-xs font-bold bg-white/20 text-white">0</span>
+            </button>
+            <button onclick="setDiscoverFilter('upcoming')" id="filter-pill-upcoming" class="discover-pill touch-target px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all">
+              <span>Coming Soon / New (2026+)</span>
+              <span id="count-pill-upcoming" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">0</span>
+            </button>
+            <button onclick="setDiscoverFilter('recent')" id="filter-pill-recent" class="discover-pill touch-target px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all">
+              <span>Recent Releases</span>
+              <span id="count-pill-recent" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">0</span>
+            </button>
+            <button onclick="setDiscoverFilter('wishlist')" id="filter-pill-wishlist" class="discover-pill touch-target px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all">
+              <span>Saved to Wish List</span>
+              <span id="count-pill-wishlist" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">0</span>
+            </button>
+          </div>
+
+          <!-- Row 2: Search, Author Filter & Export Controls -->
+          <div class="flex flex-wrap items-center gap-3 mt-3 pt-3 border-t border-slate-100">
+            <div class="relative flex-1 min-w-[220px]">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="discover-search" oninput="renderDiscoverFeed()" placeholder="Filter by title or author..." class="touch-target w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors" />
+            </div>
+
+            <select id="discover-author-filter" onchange="renderDiscoverFeed()" class="touch-target min-w-[210px] flex-1 sm:flex-initial px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+              <option value="all">All Tracked Authors</option>
+            </select>
+
+            <button onclick="exportRecommendationsExcel()" class="touch-target px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors" title="Download filtered unread list as Excel">
+              <i data-lucide="download" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+              <span>Export (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Book Cards Grid -->
+        <div id="discover-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+        <!-- No matching books message -->
+        <div id="discover-no-results" class="hidden bg-white rounded-2xl border border-slate-200 p-8 text-center">
+          <p class="text-sm font-medium text-slate-700">No unread books match your current filter.</p>
+          <p class="text-xs text-slate-500 mt-1">Try switching filter pills above or click "Check Now" to scan for new releases.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: MY AUTHORS                                                     -->
+    <!-- ===================================================================== -->
+    <section id="view-authors" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Tracked Favorite Authors</h2>
+          <p class="text-xs sm:text-sm text-slate-500">ShelfRadar checks these authors weekly for upcoming &amp; unread books.</p>
+        </div>
+        <button onclick="switchTab('import')" class="touch-target px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-2 self-start sm:self-auto">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>Add or Import Authors</span>
+        </button>
+      </div>
+
+      <div id="authors-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <div id="authors-empty-state" class="hidden bg-white rounded-2xl border border-slate-200 p-8 text-center">
+        <p class="text-sm font-semibold text-slate-800">No authors tracked yet</p>
+        <p class="text-xs text-slate-500 mt-1 mb-4">Add authors manually or import your Libby timeline to populate your favorites.</p>
+        <button onclick="switchTab('import')" class="touch-target px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium">Add Authors</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: ALREADY READ SHELF                                             -->
+    <!-- ===================================================================== -->
+    <section id="view-read" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Already Read Shelf</h2>
+          <p class="text-xs sm:text-sm text-slate-500">Books here are automatically excluded from your unread recommendations.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1 sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="read-search" oninput="renderReadShelf()" placeholder="Search title or author..." class="touch-target w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+          <button onclick="switchTab('import')" class="touch-target px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shrink-0">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Log Book</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <th class="py-3.5 px-4">Book Title</th>
+                <th class="py-3.5 px-4">Author</th>
+                <th class="py-3.5 px-4 hidden sm:table-cell">Source</th>
+                <th class="py-3.5 px-4 hidden md:table-cell">Date Logged</th>
+                <th class="py-3.5 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="read-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+        <div id="read-empty-state" class="hidden p-8 text-center">
+          <p class="text-sm font-medium text-slate-700">Your Already Read shelf is empty.</p>
+          <p class="text-xs text-slate-500 mt-1">Import your Libby timeline or log books you've finished so ShelfRadar knows what to skip.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: IMPORT & ADD (Libby CSV/XLSX, Custom Excel, Manual Entry)      -->
+    <!-- ===================================================================== -->
+    <section id="view-import" class="hidden space-y-5">
+      <!-- Libby API Info Callout -->
+      <div class="bg-indigo-50/80 border border-indigo-200/80 rounded-2xl p-4 flex items-start gap-3">
+        <i data-lucide="info" class="w-5 h-5 text-indigo-600 shrink-0 mt-0.5"></i>
+        <div class="text-xs sm:text-sm text-indigo-950 leading-relaxed">
+          <strong class="font-semibold">How Libby connects to ShelfRadar:</strong> Libby &amp; OverDrive do not provide a public third-party password login API, so ShelfRadar connects directly via <strong>Libby’s built-in Timeline Spreadsheet export</strong>—or any Excel/CSV file—to detect your most-read authors and exclude books you’ve already borrowed.
+        </div>
+      </div>
+
+      <!-- Import Sub-Tabs -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50/70">
+          <button onclick="switchImportSubTab('libby')" id="subtab-btn-libby" class="import-subtab touch-target py-3.5 px-2 sm:px-4 text-xs sm:text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 bg-white flex items-center justify-center gap-2">
+            <i data-lucide="library" class="w-4 h-4 shrink-0"></i>
+            <span>Libby / OverDrive</span>
+          </button>
+          <button onclick="switchImportSubTab('excel')" id="subtab-btn-excel" class="import-subtab touch-target py-3.5 px-2 sm:px-4 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 border-b-2 border-transparent flex items-center justify-center gap-2">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
+            <span>Excel / CSV Upload</span>
+          </button>
+          <button onclick="switchImportSubTab('manual')" id="subtab-btn-manual" class="import-subtab touch-target py-3.5 px-2 sm:px-4 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 border-b-2 border-transparent flex items-center justify-center gap-2">
+            <i data-lucide="pen-line" class="w-4 h-4 shrink-0"></i>
+            <span>Manual Entry</span>
+          </button>
+        </div>
+
+        <!-- SUB-TAB A: LIBBY / OVERDRIVE EXPORT UPLOAD -->
+        <div id="import-panel-libby" class="p-5 sm:p-6 space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold mb-2">1</span>
+              <h4 class="text-xs sm:text-sm font-semibold text-slate-900">Open Libby Shelf</h4>
+              <p class="text-xs text-slate-600 mt-1">In the Libby app or libbyapp.com, tap <strong>Shelf</strong> at the bottom, then tap <strong>Timeline</strong>.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold mb-2">2</span>
+              <h4 class="text-xs sm:text-sm font-semibold text-slate-900">Export Timeline</h4>
+              <p class="text-xs text-slate-600 mt-1">Tap <strong>Actions</strong> (top right) &rarr; <strong>Export Timeline</strong> &rarr; choose <strong>Spreadsheet (.csv)</strong>.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold mb-2">3</span>
+              <h4 class="text-xs sm:text-sm font-semibold text-slate-900">Drop File Below</h4>
+              <p class="text-xs text-slate-600 mt-1">ShelfRadar tallies your read history, marks books as read, and highlights your top authors.</p>
+            </div>
+          </div>
+
+          <!-- Drag & Drop Zone -->
+          <label for="libby-file-input" id="libby-dropzone" class="block border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50/50 hover:bg-indigo-50/30 rounded-2xl p-8 text-center cursor-pointer transition-all">
+            <input type="file" id="libby-file-input" accept=".csv,.xlsx,.xls" class="hidden" onchange="handleSpreadsheetUpload(event, 'Libby Import')" />
+            <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="upload" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-900">Tap to choose or drag &amp; drop your Libby Timeline file</p>
+            <p class="text-xs text-slate-500 mt-1">Supports .csv, .xlsx, and .xls exports from Libby or OverDrive History</p>
+          </label>
+        </div>
+
+        <!-- SUB-TAB B: CUSTOM EXCEL / CSV UPLOAD -->
+        <div id="import-panel-excel" class="hidden p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/70">
+            <div>
+              <h4 class="text-sm font-semibold text-slate-900">Upload Any Author or Reading List Spreadsheet</h4>
+              <p class="text-xs text-slate-600 mt-0.5">Include an <strong>Author</strong> column, plus optional <strong>Book Title</strong> and <strong>Status</strong> columns.</p>
+            </div>
+            <button onclick="downloadSampleTemplate()" class="touch-target px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shrink-0 shadow-2xs">
+              <i data-lucide="file-down" class="w-4 h-4 text-emerald-600"></i>
+              <span>Download Sample Template (.xlsx)</span>
+            </button>
+          </div>
+
+          <label for="excel-file-input" id="excel-dropzone" class="block border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50/50 hover:bg-indigo-50/30 rounded-2xl p-8 text-center cursor-pointer transition-all">
+            <input type="file" id="excel-file-input" accept=".csv,.xlsx,.xls" class="hidden" onchange="handleSpreadsheetUpload(event, 'Excel Upload')" />
+            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-900">Tap to upload your Excel (.xlsx / .xls) or CSV file</p>
+            <p class="text-xs text-slate-500 mt-1">Automatically detects Author, Title, and Read status columns</p>
+          </label>
+        </div>
+
+        <!-- SUB-TAB C: MANUAL AUTHOR & READ BOOK ENTRY -->
+        <div id="import-panel-manual" class="hidden p-5 sm:p-6 space-y-6">
+          <!-- Live Author Search -->
+          <div class="space-y-3">
+            <label for="author-search-input" class="block text-sm font-semibold text-slate-900">
+              1. Search &amp; Track a Favorite Author
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="author-search-input" oninput="handleAuthorSearchInput()" placeholder="Type author name (e.g., Emily Henry, Brandon Sanderson, Kristin Hannah)..." class="touch-target w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              </div>
+              <button onclick="addCustomManualAuthor()" class="touch-target px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shrink-0">
+                Add Exact Name
+              </button>
+            </div>
+
+            <!-- Live Search Results Dropdown/Cards -->
+            <div id="author-search-status" class="hidden text-xs text-slate-500 flex items-center gap-2">
+              <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-indigo-600"></i>
+              <span>Searching Open Library catalog...</span>
+            </div>
+            <div id="author-search-results" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <hr class="border-slate-100" />
+
+          <!-- Quick Log Already-Read Book -->
+          <form onsubmit="handleManualBookSubmit(event)" class="space-y-3">
+            <h4 class="text-sm font-semibold text-slate-900">2. Log a Book You've Already Read (Optional)</h4>
+            <p class="text-xs text-slate-500">Adding finished books ensures ShelfRadar never recommends titles you've already read.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input type="text" id="manual-book-title" required placeholder="Book Title" class="touch-target px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              <input type="text" id="manual-book-author" required placeholder="Author Name" class="touch-target px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              <button type="submit" class="touch-target px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-2">
+                <i data-lucide="book-plus" class="w-4 h-4"></i>
+                <span>Add to Read Shelf</span>
+              </button>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer pt-1">
+              <input type="checkbox" id="manual-book-track-author" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span>Also track this author for upcoming &amp; unread releases</span>
+            </label>
+          </form>
+        </div>
+
+        <!-- IMPORT PREVIEW & AUTHOR CONFIRMATION PANEL (Shown after file upload) -->
+        <div id="import-review-panel" class="hidden border-t border-slate-200 bg-slate-50/80 p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 mb-1">
+                File Parsed Successfully
+              </span>
+              <h4 id="import-review-summary" class="text-base font-bold text-slate-900">Found 0 books across 0 authors</h4>
+              <p class="text-xs text-slate-600">Select which authors you want ShelfRadar to track weekly. All imported books will be added to your Already Read shelf.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleAllImportAuthors(true)" class="text-xs font-semibold text-indigo-600 hover:underline">Select All</button>
+              <span class="text-slate-300">|</span>
+              <button onclick="toggleAllImportAuthors(false)" class="text-xs font-semibold text-slate-500 hover:underline">None</button>
+            </div>
+          </div>
+
+          <div id="import-authors-checklist" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1"></div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+            <button onclick="cancelImportReview()" class="touch-target px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-medium">
+              Cancel
+            </button>
+            <button onclick="confirmSpreadsheetImport()" class="touch-target px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-2 shadow-sm">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span>Import Books &amp; Scan Selected Authors</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar (iPhone Safari / Home Screen App) -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom)]">
+    <div class="grid grid-cols-4 h-16">
+      <button onclick="switchTab('discover')" id="nav-mobile-discover" class="nav-tab-mobile flex flex-col items-center justify-center gap-1 text-indigo-600 font-semibold">
+        <div class="relative">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+          <span id="badge-mobile-discover" class="absolute -top-1.5 -right-2.5 px-1.5 min-w-[18px] text-[10px] leading-4 rounded-full bg-indigo-600 text-white font-bold text-center">0</span>
+        </div>
+        <span class="text-[11px]">Discover</span>
+      </button>
+
+      <button onclick="switchTab('authors')" id="nav-mobile-authors" class="nav-tab-mobile flex flex-col items-center justify-center gap-1 text-slate-500">
+        <i data-lucide="users" class="w-5 h-5"></i>
+        <span class="text-[11px]">Authors</span>
+      </button>
+
+      <button onclick="switchTab('read')" id="nav-mobile-read" class="nav-tab-mobile flex flex-col items-center justify-center gap-1 text-slate-500">
+        <i data-lucide="book-check" class="w-5 h-5"></i>
+        <span class="text-[11px]">Read Shelf</span>
+      </button>
+
+      <button onclick="switchTab('import')" id="nav-mobile-import" class="nav-tab-mobile flex flex-col items-center justify-center gap-1 text-slate-500">
+        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+        <span class="text-[11px]">Import/Add</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Cross-Device Sync & iPhone Add-to-Home-Screen Modal -->
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="smartphone" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">iPhone &amp; Mac Sync</h3>
+            <p class="text-xs text-slate-500">Keep your authors &amp; reading list synced</p>
+          </div>
+        </div>
+        <button onclick="closeSyncModal()" class="touch-target p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="sync-account-box" class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+        <p id="sync-account-desc" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+          Your library is automatically saved in the cloud for this session. Sign in with Google to sync the exact same shelf between your iPhone and Mac.
+        </p>
+        <div id="sync-user-info" class="hidden text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5"></div>
+        <button id="google-signin-btn" onclick="handleGoogleSignIn()" class="touch-target w-full py-2.5 px-4 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-semibold flex items-center justify-center gap-2 shadow-2xs">
+          <i data-lucide="log-in" class="w-4 h-4 text-indigo-600"></i>
+          <span>Sign in with Google to Sync Devices</span>
+        </button>
+        <button id="google-signout-btn" onclick="handleSignOut()" class="hidden touch-target w-full py-2 px-4 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold">
+          Sign Out
+        </button>
+      </div>
+
+      <!-- iPhone Safari Install Tip -->
+      <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/70 space-y-1.5">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+          <i data-lucide="share" class="w-3.5 h-3.5"></i>
+          <span>Install on iPhone Home Screen</span>
+        </h4>
+        <p class="text-xs text-amber-950/90 leading-relaxed">
+          Open this page in <strong>Safari</strong> on your iPhone, tap the <strong>Share</strong> icon at the bottom, and choose <strong>"Add to Home Screen"</strong> to run ShelfRadar full-screen like a native app.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK + Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      onAuthStateChanged,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // STATE MANAGEMENT & DEFAULT MODEL
+    // =========================================================================
+    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+    const CURRENT_YEAR = new Date().getFullYear();
+
+    const state = {
+      authors: [],       // [{ id, name, key, active, booksReadCount, lastChecked, addedAt }]
+      readBooks: [],     // [{ id, title, normalizedTitle, author, source, dateAdded }]
+      discoveries: [],   // [{ id, title, normalizedTitle, author, publishYear, publishDate, coverId, olKey, isUpcoming }]
+      wishlist: [],      // [bookId, ...]
+      lastWeeklyCheck: null,
+      activeTab: 'discover',
+      discoverFilter: 'all',
+      isChecking: false,
+      pendingImport: null, // { books: [], authorsMap: {} }
+      user: null,
+      cloudReady: false,
+      unsubscribeDoc: null
+    };
+
+    let db = null;
+    let auth = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'shelfradar-default';
+
+    // =========================================================================
+    // FIREBASE INITIALIZATION & CROSS-DEVICE SYNC
+    // =========================================================================
+    async function initCloudStorage() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          updateSyncUI('Session Mode', 'amber');
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          state.user = user;
+          if (user) {
+            state.cloudReady = true;
+            const isGoogle = user.providerData && user.providerData.some(p => p.providerId === 'google.com');
+            updateSyncUI(isGoogle ? 'Google Synced' : 'Cloud Saved', 'emerald');
+            updateAuthModalUI(user, isGoogle);
+            attachUserSnapshot(user.uid);
+          } else {
+            state.cloudReady = false;
+            updateSyncUI('Offline Mode', 'amber');
+          }
+        });
+      } catch (err) {
+        console.warn('Cloud sync unavailable, running in memory mode:', err);
+        updateSyncUI('Session Mode', 'amber');
+      }
+    }
+
+    function attachUserSnapshot(uid) {
+      if (!db || !uid) return;
+      if (state.unsubscribeDoc) {
+        state.unsubscribeDoc();
+      }
+      const userDocRef = doc(db, 'artifacts', appId, 'users', uid, 'shelfradar', 'profile');
+      state.unsubscribeDoc = onSnapshot(userDocRef, (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          state.authors = Array.isArray(data.authors) ? data.authors : [];
+          state.readBooks = Array.isArray(data.readBooks) ? data.readBooks : [];
+          state.discoveries = Array.isArray(data.discoveries) ? data.discoveries : [];
+          state.wishlist = Array.isArray(data.wishlist) ? data.wishlist : [];
+          state.lastWeeklyCheck = data.lastWeeklyCheck || null;
+          recalculateAuthorReadCounts();
+          renderAll();
+          checkAutoWeeklySchedule();
+        } else {
+          // Initialize empty cloud doc
+          persistState();
+        }
+      }, (error) => {
+        console.warn('Firestore snapshot error:', error);
+      });
+    }
+
+    async function persistState() {
+      if (!db || !state.user) return;
+      try {
+        const userDocRef = doc(db, 'artifacts', appId, 'users', state.user.uid, 'shelfradar', 'profile');
+        await setDoc(userDocRef, {
+          authors: state.authors,
+          readBooks: state.readBooks,
+          discoveries: state.discoveries,
+          wishlist: state.wishlist,
+          lastWeeklyCheck: state.lastWeeklyCheck,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (err) {
+        console.warn('Error persisting state:', err);
+      }
+    }
+
+    window.handleGoogleSignIn = async function () {
+      if (!auth) {
+        showToast('Cloud sync is not configured in this preview environment.', 'info');
+        return;
+      }
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(auth, provider);
+        showToast('Signed in with Google! Your shelf will now sync across iPhone & Mac.', 'success');
+        closeSyncModal();
+      } catch (err) {
+        console.error(err);
+        showToast('Could not complete Google sign-in in this browser window.', 'error');
+      }
+    };
+
+    window.handleSignOut = async function () {
+      if (!auth) return;
+      try {
+        await signOut(auth);
+        await signInAnonymously(auth);
+        showToast('Signed out of Google account.', 'info');
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    function updateSyncUI(label, color) {
+      const dot = document.getElementById('sync-dot');
+      const lbl = document.getElementById('sync-label');
+      if (lbl) lbl.textContent = label;
+      if (dot) {
+        dot.className = `w-2 h-2 rounded-full ${color === 'emerald' ? 'bg-emerald-500' : 'bg-amber-500'}`;
+      }
+    }
+
+    function updateAuthModalUI(user, isGoogle) {
+      const infoBox = document.getElementById('sync-user-info');
+      const signInBtn = document.getElementById('google-signin-btn');
+      const signOutBtn = document.getElementById('google-signout-btn');
+      const headerBtnText = document.getElementById('auth-btn-text');
+
+      if (isGoogle) {
+        infoBox.textContent = `Synced as ${user.displayName || user.email || 'Google Reader'}`;
+        infoBox.classList.remove('hidden');
+        signInBtn.classList.add('hidden');
+        signOutBtn.classList.remove('hidden');
+        headerBtnText.textContent = 'Synced';
+      } else {
+        infoBox.classList.add('hidden');
+        signInBtn.classList.remove('hidden');
+        signOutBtn.classList.add('hidden');
+        headerBtnText.textContent = 'Sync Devices';
+      }
+    }
+
+    // =========================================================================
+    // TITLE & AUTHOR NORMALIZATION HELPERS
+    // =========================================================================
+    function normalizeTitle(rawTitle) {
+      if (!rawTitle) return '';
+      return String(rawTitle)
+        .toLowerCase()
+        .split(':')[0]               // strip subtitle after colon
+        .replace(/\([^)]*\)/g, '')   // strip parenthetical series/edition notes
+        .replace(/\[[^\]]*\]/g, '')  // strip brackets
+        .replace(/^(the|a|an)\s+/i, '')
+        .replace(/[^a-z0-9\s]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function normalizeAuthor(rawAuthor) {
+      if (!rawAuthor) return '';
+      return String(rawAuthor)
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function isBookAlreadyRead(title, author) {
+      const normT = normalizeTitle(title);
+      if (!normT) return false;
+      const normA = normalizeAuthor(author).toLowerCase();
+      return state.readBooks.some(b => {
+        const bNormT = b.normalizedTitle || normalizeTitle(b.title);
+        const bNormA = (b.author || '').toLowerCase();
+        // Match normalized title, and if author is present ensure reasonable match
+        if (bNormT === normT) {
+          if (!normA || !bNormA) return true;
+          return bNormA.includes(normA) || normA.includes(bNormA);
+        }
+        return false;
+      });
+    }
+
+    function recalculateAuthorReadCounts() {
+      state.authors.forEach(author => {
+        const aLower = author.name.toLowerCase();
+        author.booksReadCount = state.readBooks.filter(b =>
+          (b.author || '').toLowerCase().includes(aLower) ||
+          aLower.includes((b.author || '').toLowerCase())
+        ).length;
+      });
+    }
+
+    // =========================================================================
+    // WEEKLY RADAR CHECK & OPEN LIBRARY CATALOG API
+    // =========================================================================
+    function checkAutoWeeklySchedule() {
+      const activeAuthors = state.authors.filter(a => a.active !== false);
+      if (activeAuthors.length === 0 || state.isChecking) return;
+
+      if (!state.lastWeeklyCheck) {
+        runWeeklyRadarCheck(false);
+        return;
+      }
+
+      const elapsed = Date.now() - new Date(state.lastWeeklyCheck).getTime();
+      if (elapsed >= SEVEN_DAYS_MS) {
+        showToast('7 days passed since your last check — scanning for new releases!', 'info');
+        runWeeklyRadarCheck(false);
+      }
+    }
+
+    window.runWeeklyRadarCheck = async function (manualTrigger = true) {
+      const activeAuthors = state.authors.filter(a => a.active !== false);
+      if (activeAuthors.length === 0) {
+        if (manualTrigger) {
+          showToast('Add at least one favorite author first to scan for books.', 'info');
+          switchTab('import');
+        }
+        return;
+      }
+
+      if (state.isChecking) return;
+      state.isChecking = true;
+
+      const btn = document.getElementById('check-now-btn');
+      const icon = document.getElementById('check-now-icon');
+      const label = document.getElementById('check-now-label');
+      const progressWrap = document.getElementById('check-progress-container');
+      const progressBar = document.getElementById('check-progress-bar');
+      const progressText = document.getElementById('check-progress-text');
+      const progressPct = document.getElementById('check-progress-pct');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-80', 'cursor-not-allowed');
+      icon.classList.add('animate-spin');
+      label.textContent = 'Scanning...';
+      progressWrap.classList.remove('hidden');
+
+      const newDiscoveriesMap = new Map();
+      // Keep existing discoveries for paused authors
+      const pausedAuthorNames = new Set(
+        state.authors.filter(a => a.active === false).map(a => a.name.toLowerCase())
+      );
+      state.discoveries.forEach(d => {
+        if (pausedAuthorNames.has((d.author || '').toLowerCase())) {
+          newDiscoveriesMap.set(d.id, d);
+        }
+      });
+
+      const noiseKeywords = [
+        'summary of', 'study guide', 'workbook', 'analysis of',
+        'trivia', 'coloring book', 'box set', 'omnibus', 'collection:'
+      ];
+
+      for (let i = 0; i < activeAuthors.length; i++) {
+        const author = activeAuthors[i];
+        const pct = Math.round(((i) / activeAuthors.length) * 100);
+        progressBar.style.width = `${Math.max(8, pct)}%`;
+        progressText.textContent = `Checking ${author.name} (${i + 1}/${activeAuthors.length})...`;
+        progressPct.textContent = `${pct}%`;
+
+        try {
+          const url = `https://openlibrary.org/search.json?author=${encodeURIComponent(author.name)}&sort=new&limit=25`;
+          const res = await fetch(url);
+          if (res.ok) {
+            const data = await res.json();
+            const docs = Array.isArray(data.docs) ? data.docs : [];
+            const seenNormTitlesForAuthor = new Set();
+
+            for (const docItem of docs) {
+              const rawTitle = docItem.title;
+              if (!rawTitle) continue;
+
+              const lowerTitle = rawTitle.toLowerCase();
+              if (noiseKeywords.some(kw => lowerTitle.includes(kw))) continue;
+
+              // Verify author actually matches requested author
+              const docAuthors = Array.isArray(docItem.author_name) ? docItem.author_name : [];
+              const targetLower = author.name.toLowerCase();
+              const authorMatches = docAuthors.some(da =>
+                da.toLowerCase().includes(targetLower) || targetLower.includes(da.toLowerCase())
+              );
+              if (docAuthors.length > 0 && !authorMatches) continue;
+
+              const normTitle = normalizeTitle(rawTitle);
+              if (!normTitle || normTitle.length < 2) continue;
+
+              // Deduplicate editions of same work
+              if (seenNormTitlesForAuthor.has(normTitle)) continue;
+              seenNormTitlesForAuthor.add(normTitle);
+
+              // Skip if user has ALREADY READ this title
+              if (isBookAlreadyRead(rawTitle, author.name)) continue;
+
+              const publishYear = docItem.first_publish_year ||
+                (Array.isArray(docItem.publish_year) ? Math.max(...docItem.publish_year) : null);
+
+              const publishDateStr = Array.isArray(docItem.publish_date) && docItem.publish_date.length > 0
+                ? docItem.publish_date[0]
+                : (publishYear ? String(publishYear) : 'Release date TBA');
+
+              const isUpcoming = publishYear ? publishYear >= CURRENT_YEAR : false;
+              const bookId = `${targetLower.replace(/[^a-z0-9]/g, '')}_${normTitle.replace(/\s+/g, '_')}`;
+
+              newDiscoveriesMap.set(bookId, {
+                id: bookId,
+                title: rawTitle.trim(),
+                normalizedTitle: normTitle,
+                author: author.name,
+                publishYear: publishYear || null,
+                publishDate: publishDateStr,
+                coverId: docItem.cover_i || null,
+                olKey: docItem.key || '',
+                isUpcoming
+              });
+            }
+          }
+          author.lastChecked = new Date().toISOString();
+        } catch (err) {
+          console.warn(`Failed fetching books for ${author.name}:`, err);
+        }
+      }
+
+      progressBar.style.width = '100%';
+      progressText.textContent = 'Radar scan complete!';
+      progressPct.textContent = '100%';
+
+      // Sort discoveries: Upcoming (2026+) first, then newest publish year
+      state.discoveries = Array.from(newDiscoveriesMap.values()).sort((a, b) => {
+        const yearA = a.publishYear || 0;
+        const yearB = b.publishYear || 0;
+        return yearB - yearA;
+      });
+
+      state.lastWeeklyCheck = new Date().toISOString();
+      await persistState();
+      renderAll();
+
+      setTimeout(() => {
+        state.isChecking = false;
+        btn.disabled = false;
+        btn.classList.remove('opacity-80', 'cursor-not-allowed');
+        icon.classList.remove('animate-spin');
+        label.textContent = 'Check Now';
+        progressWrap.classList.add('hidden');
+        showToast(`Radar updated! Found ${state.discoveries.length} unread books across ${activeAuthors.length} author(s).`, 'success');
+      }, 450);
+    };
+
+    // =========================================================================
+    // APPLE CALENDAR WEEKLY REMINDER (.ICS GENERATOR)
+    // =========================================================================
+    window.downloadWeeklyICS = function () {
+      const now = new Date();
+      const nextWeek = new Date(now.getTime() + SEVEN_DAYS_MS);
+      const pad = (n) => String(n).padStart(2, '0');
+      const formatICSDate = (d) =>
+        `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
+
+      const startStr = formatICSDate(nextWeek);
+      const endDate = new Date(nextWeek.getTime() + 30 * 60 * 1000);
+      const endStr = formatICSDate(endDate);
+
+      const authorSample = state.authors.slice(0, 5).map(a => a.name).join(', ') || 'your favorite authors';
+
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//ShelfRadar//Weekly Book Radar//EN',
+        'CALSCALE:GREGORIAN',
+        'BEGIN:VEVENT',
+        `UID:shelfradar-weekly-${Date.now()}@shelfradar.app`,
+        `DTSTAMP:${formatICSDate(now)}`,
+        `DTSTART:${startStr}`,
+        `DTEND:${endStr}`,
+        'RRULE:FREQ=WEEKLY;INTERVAL=1',
+        'SUMMARY:ShelfRadar: Check New Books by Favorite Authors',
+        `DESCRIPTION:Open ShelfRadar to check upcoming and unread releases for ${authorSample}.`,
+        'BEGIN:VALARM',
+        'TRIGGER:-PT15M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:ShelfRadar Weekly Book Check',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ShelfRadar-Weekly-Check.ics';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast('Weekly Apple Calendar reminder (.ics) downloaded!', 'success');
+    };
+
+    // =========================================================================
+    // SPREADSHEET PARSING (LIBBY TIMELINE CSV/XLSX & CUSTOM EXCEL)
+    // =========================================================================
+    window.handleSpreadsheetUpload = function (event, sourceLabel) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+          if (!rows || rows.length === 0) {
+            showToast('That spreadsheet appears to be empty.', 'error');
+            return;
+          }
+
+          parseImportedRows(rows, sourceLabel);
+        } catch (err) {
+          console.error('Spreadsheet parse error:', err);
+          showToast('Could not read file. Please upload a valid .csv, .xlsx, or .xls file.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    };
+
+    function parseImportedRows(rows, sourceLabel) {
+      const sampleKeys = Object.keys(rows[0]);
+
+      // Smart column detector for Libby Timeline exports & custom Excel sheets
+      const findCol = (patterns) =>
+        sampleKeys.find(k => patterns.some(p => k.toLowerCase().trim().includes(p)));
+
+      const titleCol = findCol(['title', 'book', 'work', 'name']);
+      const authorCol = findCol(['author', 'creator', 'writer']);
+      const dateCol = findCol(['timestamp', 'date', 'borrowed', 'checkout', 'time']);
+      const statusCol = findCol(['status', 'shelf', 'state', 'action']);
+
+      if (!authorCol && !titleCol) {
+        showToast('Could not detect "Author" or "Title" columns in your file.', 'error');
+        return;
+      }
+
+      const parsedBooks = [];
+      const authorsMap = {};
+
+      rows.forEach(row => {
+        const rawAuthor = authorCol ? String(row[authorCol] || '').trim() : '';
+        const rawTitle = titleCol ? String(row[titleCol] || '').trim() : '';
+        const rawDate = dateCol ? String(row[dateCol] || '').trim() : '';
+        const rawStatus = statusCol ? String(row[statusCol] || '').trim().toLowerCase() : '';
+
+        // Skip Libby timeline events like "Placed on hold" if explicitly marked, unless no status filter applies
+        if (!rawAuthor && !rawTitle) return;
+
+        // Handle multiple authors separated by comma/semicolon/ampersand cleanly (take primary author)
+        const primaryAuthor = rawAuthor.split(/;| and | & /i)[0].trim();
+
+        if (primaryAuthor) {
+          const key = primaryAuthor.toLowerCase();
+          if (!authorsMap[key]) {
+            authorsMap[key] = {
+              name: primaryAuthor,
+              count: 0,
+              selected: true
+            };
+          }
+          if (rawTitle) {
+            authorsMap[key].count += 1;
+          }
+        }
+
+        const isTrackOnlyRow = rawStatus.includes('track') && !rawStatus.includes('read');
+        if (rawTitle && !isTrackOnlyRow) {
+          parsedBooks.push({
+            title: rawTitle,
+            author: primaryAuthor || 'Unknown Author',
+            source: sourceLabel,
+            dateAdded: rawDate || new Date().toLocaleDateString()
+          });
+        }
+      });
+
+      const authorEntries = Object.values(authorsMap).sort((a, b) => b.count - a.count);
+
+      if (authorEntries.length === 0 && parsedBooks.length === 0) {
+        showToast('No valid author or book rows were found in that file.', 'error');
+        return;
+      }
+
+      state.pendingImport = {
+        books: parsedBooks,
+        authors: authorEntries,
+        sourceLabel
+      };
+
+      renderImportReviewPanel();
+    }
+
+    function renderImportReviewPanel() {
+      if (!state.pendingImport) return;
+      const { books, authors } = state.pendingImport;
+      const panel = document.getElementById('import-review-panel');
+      const summary = document.getElementById('import-review-summary');
+      const checklist = document.getElementById('import-authors-checklist');
+
+      summary.textContent = `Found ${books.length} read book(s) across ${authors.length} author(s)`;
+
+      checklist.innerHTML = authors.map((a, idx) => `
+        <label class="flex items-center justify-between gap-2.5 p-3 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" ${a.selected ? 'checked' : ''} onchange="toggleImportAuthor(${idx}, this.checked)" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0" />
+            <span class="text-xs sm:text-sm font-semibold text-slate-800 truncate">${escapeHTML(a.name)}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 shrink-0">
+            ${a.count} ${a.count === 1 ? 'book' : 'books'}
+          </span>
+        </label>
+      `).join('');
+
+      panel.classList.remove('hidden');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    window.toggleImportAuthor = function (index, checked) {
+      if (state.pendingImport && state.pendingImport.authors[index]) {
+        state.pendingImport.authors[index].selected = checked;
+      }
+    };
+
+    window.toggleAllImportAuthors = function (checked) {
+      if (!state.pendingImport) return;
+      state.pendingImport.authors.forEach(a => { a.selected = checked; });
+      renderImportReviewPanel();
+    };
+
+    window.cancelImportReview = function () {
+      state.pendingImport = null;
+      document.getElementById('import-review-panel').classList.add('hidden');
+    };
+
+    window.confirmSpreadsheetImport = async function () {
+      if (!state.pendingImport) return;
+      const { books, authors } = state.pendingImport;
+
+      let addedBooksCount = 0;
+      books.forEach(b => {
+        if (!isBookAlreadyRead(b.title, b.author)) {
+          state.readBooks.unshift({
+            id: `read_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title: b.title,
+            normalizedTitle: normalizeTitle(b.title),
+            author: b.author,
+            source: b.source,
+            dateAdded: b.dateAdded || new Date().toLocaleDateString()
+          });
+          addedBooksCount++;
+        }
+      });
+
+      let addedAuthorsCount = 0;
+      authors.filter(a => a.selected).forEach(a => {
+        const exists = state.authors.some(existing => existing.name.toLowerCase() === a.name.toLowerCase());
+        if (!exists) {
+          state.authors.push({
+            id: `author_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            name: a.name,
+            active: true,
+            booksReadCount: a.count,
+            lastChecked: null,
+            addedAt: new Date().toISOString()
+          });
+          addedAuthorsCount++;
+        }
+      });
+
+      // Remove any newly imported read books from current discoveries immediately
+      state.discoveries = state.discoveries.filter(d => !isBookAlreadyRead(d.title, d.author));
+
+      recalculateAuthorReadCounts();
+      state.pendingImport = null;
+      document.getElementById('import-review-panel').classList.add('hidden');
+
+      await persistState();
+      renderAll();
+      switchTab('discover');
+      showToast(`Imported ${addedBooksCount} read books and added ${addedAuthorsCount} author(s)!`, 'success');
+
+      if (addedAuthorsCount > 0) {
+        runWeeklyRadarCheck(false);
+      }
+    };
+
+    window.downloadSampleTemplate = function () {
+      const sampleRows = [
+        { Author: 'Emily Henry', 'Book Title': 'Book Lovers', Status: 'Read' },
+        { Author: 'Emily Henry', 'Book Title': 'Happy Place', Status: 'Read' },
+        { Author: 'Kristin Hannah', 'Book Title': 'The Four Winds', Status: 'Read' },
+        { Author: 'Brandon Sanderson', 'Book Title': '', Status: 'Track Author' },
+        { Author: 'Taylor Jenkins Reid', 'Book Title': 'Malibu Rising', Status: 'Read' }
+      ];
+
+      const ws = XLSX.utils.json_to_sheet(sampleRows);
+      ws['!cols'] = [{ wch: 24 }, { wch: 30 }, { wch: 16 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'ShelfRadar Import');
+      XLSX.writeFile(wb, 'ShelfRadar-Sample-Template.xlsx');
+      showToast('Sample Excel template (.xlsx) downloaded!', 'success');
+    };
+
+    window.exportRecommendationsExcel = function () {
+      const filtered = getFilteredDiscoveries();
+      if (filtered.length === 0) {
+        showToast('No books in the current view to export.', 'info');
+        return;
+      }
+
+      const exportRows = filtered.map(b => ({
+        Title: b.title,
+        Author: b.author,
+        'Publish Year / Date': b.publishDate || b.publishYear || 'TBA',
+        Status: b.isUpcoming ? 'Coming Soon / New' : 'Unread Backlist',
+        'Wish List': state.wishlist.includes(b.id) ? 'Yes' : 'No',
+        'Libby Search Link': `https://libbyapp.com/search/locate/search/query-${encodeURIComponent(b.title + ' ' + b.author)}/page-1`
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(exportRows);
+      ws['!cols'] = [{ wch: 36 }, { wch: 24 }, { wch: 18 }, { wch: 20 }, { wch: 12 }, { wch: 50 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Unread Recommendations');
+      XLSX.writeFile(wb, `ShelfRadar-Recommendations-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showToast(`Exported ${exportRows.length} recommendations to Excel!`, 'success');
+    };
+
+    // =========================================================================
+    // MANUAL AUTHOR SEARCH (OPEN LIBRARY AUTHORS API) & BOOK LOGGING
+    // =========================================================================
+    let authorSearchTimer = null;
+
+    window.handleAuthorSearchInput = function () {
+      clearTimeout(authorSearchTimer);
+      const q = document.getElementById('author-search-input').value.trim();
+      const resultsBox = document.getElementById('author-search-results');
+      const statusBox = document.getElementById('author-search-status');
+
+      if (q.length < 2) {
+        resultsBox.innerHTML = '';
+        statusBox.classList.add('hidden');
+        return;
+      }
+
+      statusBox.classList.remove('hidden');
+      authorSearchTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(`https://openlibrary.org/search/authors.json?q=${encodeURIComponent(q)}&limit=6`);
+          const data = await res.json();
+          const docs = Array.isArray(data.docs) ? data.docs : [];
+          statusBox.classList.add('hidden');
+
+          if (docs.length === 0) {
+            resultsBox.innerHTML = `<p class="text-xs text-slate-500 col-span-full">No catalog match found—click "Add Exact Name" above to track "${escapeHTML(q)}" anyway.</p>`;
+            return;
+          }
+
+          resultsBox.innerHTML = docs.map(a => {
+            const isTracked = state.authors.some(existing => existing.name.toLowerCase() === (a.name || '').toLowerCase());
+            return `
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-slate-900 truncate">${escapeHTML(a.name)}</p>
+                  <p class="text-xs text-slate-500 truncate">
+                    ${a.top_work ? `Known for: ${escapeHTML(a.top_work)}` : 'Author'} • ${a.work_count || 0} works
+                  </p>
+                </div>
+                <button onclick="addAuthorByName('${escapeAttr(a.name)}', '${escapeAttr(a.key || '')}')" ${isTracked ? 'disabled' : ''} class="touch-target px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-colors ${isTracked ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-600 hover:bg-indigo-700 text-white'}">
+                  ${isTracked ? 'Tracked' : '+ Track'}
+                </button>
+              </div>
+            `;
+          }).join('');
+        } catch (err) {
+          statusBox.classList.add('hidden');
+          console.warn('Author search error:', err);
+        }
+      }, 350);
+    };
+
+    window.addCustomManualAuthor = function () {
+      const input = document.getElementById('author-search-input');
+      const name = input.value.trim();
+      if (!name) {
+        showToast('Enter an author name first.', 'info');
+        return;
+      }
+      addAuthorByName(name, '');
+      input.value = '';
+      document.getElementById('author-search-results').innerHTML = '';
+    };
+
+    window.addAuthorByName = async function (name, olKey = '') {
+      const cleanName = normalizeAuthor(name);
+      if (!cleanName) return;
+
+      if (state.authors.some(a => a.name.toLowerCase() === cleanName.toLowerCase())) {
+        showToast(`${cleanName} is already on your radar.`, 'info');
+        return;
+      }
+
+      state.authors.push({
+        id: `author_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: cleanName,
+        key: olKey,
+        active: true,
+        booksReadCount: 0,
+        lastChecked: null,
+        addedAt: new Date().toISOString()
+      });
+
+      recalculateAuthorReadCounts();
+      await persistState();
+      renderAll();
+      handleAuthorSearchInput();
+      showToast(`Added ${cleanName} to your weekly radar!`, 'success');
+      runWeeklyRadarCheck(false);
+    };
+
+    window.handleManualBookSubmit = async function (event) {
+      event.preventDefault();
+      const titleInput = document.getElementById('manual-book-title');
+      const authorInput = document.getElementById('manual-book-author');
+      const trackCheck = document.getElementById('manual-book-track-author');
+
+      const title = titleInput.value.trim();
+      const author = normalizeAuthor(authorInput.value);
+      if (!title || !author) return;
+
+      if (!isBookAlreadyRead(title, author)) {
+        state.readBooks.unshift({
+          id: `read_${Date.now()}`,
+          title,
+          normalizedTitle: normalizeTitle(title),
+          author,
+          source: 'Manual',
+          dateAdded: new Date().toLocaleDateString()
+        });
+      }
+
+      // Immediately remove from unread discoveries
+      state.discoveries = state.discoveries.filter(d => !isBookAlreadyRead(d.title, d.author));
+
+      let addedNewAuthor = false;
+      if (trackCheck.checked && !state.authors.some(a => a.name.toLowerCase() === author.toLowerCase())) {
+        state.authors.push({
+          id: `author_${Date.now()}_m`,
+          name: author,
+          active: true,
+          booksReadCount: 1,
+          lastChecked: null,
+          addedAt: new Date().toISOString()
+        });
+        addedNewAuthor = true;
+      }
+
+      recalculateAuthorReadCounts();
+      await persistState();
+      renderAll();
+
+      titleInput.value = '';
+      authorInput.value = '';
+      showToast(`Logged "${title}" as already read!`, 'success');
+
+      if (addedNewAuthor) {
+        runWeeklyRadarCheck(false);
+      }
+    };
+
+    // =========================================================================
+    // SAMPLE READER PROFILE (INSTANT DEMO)
+    // =========================================================================
+    window.loadSampleProfile = async function () {
+      const sampleAuthors = ['Emily Henry', 'Kristin Hannah', 'Andy Weir'];
+      const sampleRead = [
+        { title: 'Beach Read', author: 'Emily Henry', source: 'Libby Import' },
+        { title: 'People We Meet on Vacation', author: 'Emily Henry', source: 'Libby Import' },
+        { title: 'Book Lovers', author: 'Emily Henry', source: 'Libby Import' },
+        { title: 'The Nightingale', author: 'Kristin Hannah', source: 'Libby Import' },
+        { title: 'The Four Winds', author: 'Kristin Hannah', source: 'Libby Import' },
+        { title: 'The Martian', author: 'Andy Weir', source: 'Excel Upload' },
+        { title: 'Project Hail Mary', author: 'Andy Weir', source: 'Libby Import' }
+      ];
+
+      sampleRead.forEach((b, i) => {
+        if (!isBookAlreadyRead(b.title, b.author)) {
+          state.readBooks.push({
+            id: `sample_read_${i}_${Date.now()}`,
+            title: b.title,
+            normalizedTitle: normalizeTitle(b.title),
+            author: b.author,
+            source: b.source,
+            dateAdded: new Date().toLocaleDateString()
+          });
+        }
+      });
+
+      sampleAuthors.forEach((name, i) => {
+        if (!state.authors.some(a => a.name.toLowerCase() === name.toLowerCase())) {
+          state.authors.push({
+            id: `sample_author_${i}_${Date.now()}`,
+            name,
+            active: true,
+            booksReadCount: 0,
+            lastChecked: null,
+            addedAt: new Date().toISOString()
+          });
+        }
+      });
+
+      recalculateAuthorReadCounts();
+      await persistState();
+      renderAll();
+      showToast('Sample reader profile loaded! Scanning for unread & upcoming books...', 'success');
+      runWeeklyRadarCheck(false);
+    };
+
+    // =========================================================================
+    // BOOK & AUTHOR ACTIONS (MARK AS READ, WISH LIST, TOGGLE PAUSE, REMOVE)
+    // =========================================================================
+    window.markDiscoveryAsRead = async function (bookId) {
+      const book = state.discoveries.find(b => b.id === bookId);
+      if (!book) return;
+
+      if (!isBookAlreadyRead(book.title, book.author)) {
+        state.readBooks.unshift({
+          id: `read_${Date.now()}`,
+          title: book.title,
+          normalizedTitle: book.normalizedTitle || normalizeTitle(book.title),
+          author: book.author,
+          source: 'Manual',
+          dateAdded: new Date().toLocaleDateString()
+        });
+      }
+
+      // Remove from discoveries and wishlist
+      state.discoveries = state.discoveries.filter(b => b.id !== bookId);
+      state.wishlist = state.wishlist.filter(id => id !== bookId);
+
+      recalculateAuthorReadCounts();
+      await persistState();
+      renderAll();
+      showToast(`Moved "${book.title}" to Already Read!`, 'success');
+    };
+
+    window.toggleWishlist = async function (bookId) {
+      const idx = state.wishlist.indexOf(bookId);
+      if (idx >= 0) {
+        state.wishlist.splice(idx, 1);
+        showToast('Removed from Wish List.', 'info');
+      } else {
+        state.wishlist.push(bookId);
+        showToast('Saved to Wish List!', 'success');
+      }
+      await persistState();
+      renderDiscoverFeed();
+    };
+
+    window.toggleAuthorActive = async function (authorId) {
+      const author = state.authors.find(a => a.id === authorId);
+      if (!author) return;
+      author.active = author.active === false ? true : false;
+      await persistState();
+      renderAll();
+      showToast(author.active ? `Resumed weekly checks for ${author.name}` : `Paused weekly checks for ${author.name}`, 'info');
+    };
+
+    window.removeAuthor = async function (authorId) {
+      const author = state.authors.find(a => a.id === authorId);
+      if (!author) return;
+      state.authors = state.authors.filter(a => a.id !== authorId);
+      state.discoveries = state.discoveries.filter(d => d.author.toLowerCase() !== author.name.toLowerCase());
+      await persistState();
+      renderAll();
+      showToast(`Removed ${author.name} from tracked authors.`, 'info');
+    };
+
+    window.removeReadBook = async function (readId) {
+      state.readBooks = state.readBooks.filter(b => b.id !== readId);
+      recalculateAuthorReadCounts();
+      await persistState();
+      renderAll();
+      showToast('Removed book from Already Read shelf.', 'info');
+    };
+
+    // =========================================================================
+    // NAVIGATION & UI RENDERING
+    // =========================================================================
+    window.switchTab = function (tabName) {
+      state.activeTab = tabName;
+      const tabs = ['discover', 'authors', 'read', 'import'];
+
+      tabs.forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        if (view) view.classList.toggle('hidden', t !== tabName);
+
+        // Desktop nav styling
+        const dBtn = document.getElementById(`nav-desktop-${t}`);
+        if (dBtn) {
+          if (t === tabName) {
+            dBtn.className = 'nav-tab-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap shrink-0 bg-white text-indigo-600 shadow-sm';
+          } else {
+            dBtn.className = 'nav-tab-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap shrink-0 text-slate-600 hover:text-slate-900';
+          }
+        }
+
+        // Mobile nav styling
+        const mBtn = document.getElementById(`nav-mobile-${t}`);
+        if (mBtn) {
+          if (t === tabName) {
+            mBtn.classList.remove('text-slate-500');
+            mBtn.classList.add('text-indigo-600', 'font-semibold');
+          } else {
+            mBtn.classList.add('text-slate-500');
+            mBtn.classList.remove('text-indigo-600', 'font-semibold');
+          }
+        }
+      });
+
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    window.switchImportSubTab = function (sub) {
+      ['libby', 'excel', 'manual'].forEach(key => {
+        const panel = document.getElementById(`import-panel-${key}`);
+        const btn = document.getElementById(`subtab-btn-${key}`);
+        if (panel) panel.classList.toggle('hidden', key !== sub);
+        if (btn) {
+          if (key === sub) {
+            btn.className = 'import-subtab touch-target py-3.5 px-2 sm:px-4 text-xs sm:text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 bg-white flex items-center justify-center gap-2';
+          } else {
+            btn.className = 'import-subtab touch-target py-3.5 px-2 sm:px-4 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 border-b-2 border-transparent flex items-center justify-center gap-2';
+          }
+        }
+      });
+    };
+
+    window.setDiscoverFilter = function (filterKey) {
+      state.discoverFilter = filterKey;
+      const badgeStyles = {
+        all: {
+          active: 'px-2 py-0.5 rounded-full text-xs font-bold bg-white/20 text-white',
+          inactive: 'px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700'
+        },
+        upcoming: {
+          active: 'px-2 py-0.5 rounded-full text-xs font-bold bg-white/20 text-white',
+          inactive: 'px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800'
+        },
+        recent: {
+          active: 'px-2 py-0.5 rounded-full text-xs font-bold bg-white/20 text-white',
+          inactive: 'px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700'
+        },
+        wishlist: {
+          active: 'px-2 py-0.5 rounded-full text-xs font-bold bg-white/20 text-white',
+          inactive: 'px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700'
+        }
+      };
+
+      ['all', 'upcoming', 'recent', 'wishlist'].forEach(k => {
+        const pill = document.getElementById(`filter-pill-${k}`);
+        const countBadge = document.getElementById(`count-pill-${k}`);
+        if (!pill) return;
+        const isActive = k === filterKey;
+        if (isActive) {
+          pill.className = 'discover-pill touch-target px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 bg-slate-900 text-white shadow-xs transition-all';
+        } else {
+          pill.className = 'discover-pill touch-target px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all';
+        }
+        if (countBadge && badgeStyles[k]) {
+          countBadge.className = isActive ? badgeStyles[k].active : badgeStyles[k].inactive;
+        }
+      });
+      renderDiscoverFeed();
+    };
+
+    function getFilteredDiscoveries() {
+      const searchVal = (document.getElementById('discover-search')?.value || '').toLowerCase().trim();
+      const authorFilter = document.getElementById('discover-author-filter')?.value || 'all';
+
+      return state.discoveries.filter(book => {
+        // Ensure read books never appear
+        if (isBookAlreadyRead(book.title, book.author)) return false;
+
+        if (authorFilter !== 'all' && book.author.toLowerCase() !== authorFilter.toLowerCase()) {
+          return false;
+        }
+
+        if (state.discoverFilter === 'upcoming' && !book.isUpcoming) return false;
+        if (state.discoverFilter === 'recent' && (!book.publishYear || book.publishYear < CURRENT_YEAR - 3 || book.isUpcoming)) return false;
+        if (state.discoverFilter === 'wishlist' && !state.wishlist.includes(book.id)) return false;
+
+        if (searchVal) {
+          const hay = `${book.title} ${book.author}`.toLowerCase();
+          if (!hay.includes(searchVal)) return false;
+        }
+
+        return true;
+      });
+    }
+
+    function renderAll() {
+      renderStatusBanner();
+      renderBadges();
+      renderAuthorDropdown();
+      renderDiscoverFeed();
+      renderAuthorsList();
+      renderReadShelf();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderStatusBanner() {
+      const lastEl = document.getElementById('last-checked-text');
+      const nextEl = document.getElementById('next-check-text');
+
+      if (!state.lastWeeklyCheck) {
+        lastEl.textContent = 'Not scanned yet';
+        nextEl.textContent = state.authors.length > 0 ? 'Ready now' : 'Add authors to start';
+        return;
+      }
+
+      const lastDate = new Date(state.lastWeeklyCheck);
+      const nextDate = new Date(lastDate.getTime() + SEVEN_DAYS_MS);
+
+      lastEl.textContent = lastDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      nextEl.textContent = nextDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function renderBadges() {
+      const unreadCount = state.discoveries.filter(b => !isBookAlreadyRead(b.title, b.author)).length;
+      document.getElementById('badge-desktop-discover').textContent = unreadCount;
+      document.getElementById('badge-mobile-discover').textContent = unreadCount;
+      document.getElementById('badge-desktop-authors').textContent = state.authors.length;
+      document.getElementById('badge-desktop-read').textContent = state.readBooks.length;
+    }
+
+    function renderAuthorDropdown() {
+      const select = document.getElementById('discover-author-filter');
+      if (!select) return;
+      const currentVal = select.value;
+      select.innerHTML = `<option value="all">All Tracked Authors (${state.authors.length})</option>` +
+        state.authors.map(a => `<option value="${escapeAttr(a.name)}">${escapeHTML(a.name)}</option>`).join('');
+      if ([...select.options].some(o => o.value === currentVal)) {
+        select.value = currentVal;
+      }
+    }
+
+    window.renderDiscoverFeed = function () {
+      const emptyState = document.getElementById('discover-empty-state');
+      const contentWrap = document.getElementById('discover-content');
+      const grid = document.getElementById('discover-grid');
+      const noResults = document.getElementById('discover-no-results');
+
+      if (state.authors.length === 0 && state.discoveries.length === 0) {
+        emptyState.classList.remove('hidden');
+        contentWrap.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      contentWrap.classList.remove('hidden');
+
+      // Update pill counts
+      const validUnread = state.discoveries.filter(b => !isBookAlreadyRead(b.title, b.author));
+      document.getElementById('count-pill-all').textContent = validUnread.length;
+      document.getElementById('count-pill-upcoming').textContent = validUnread.filter(b => b.isUpcoming).length;
+      document.getElementById('count-pill-recent').textContent = validUnread.filter(b => b.publishYear && b.publishYear >= CURRENT_YEAR - 3 && !b.isUpcoming).length;
+      document.getElementById('count-pill-wishlist').textContent = validUnread.filter(b => state.wishlist.includes(b.id)).length;
+
+      const filtered = getFilteredDiscoveries();
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        noResults.classList.remove('hidden');
+        return;
+      }
+
+      noResults.classList.add('hidden');
+      grid.innerHTML = filtered.map(book => {
+        const isSaved = state.wishlist.includes(book.id);
+        const libbyUrl = `https://libbyapp.com/search/locate/search/query-${encodeURIComponent(book.title + ' ' + book.author)}/page-1`;
+        const coverHtml = book.coverId
+          ? `<img src="https://covers.openlibrary.org/b/id/${book.coverId}-M.jpg" alt="${escapeAttr(book.title)}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-20 h-28 sm:w-24 sm:h-32 object-cover rounded-xl shadow-sm border border-slate-200/80 shrink-0 bg-slate-100" />
+             <div style="display:none" class="w-20 h-28 sm:w-24 sm:h-32 rounded-xl bg-gradient-to-br from-indigo-600 to-slate-800 text-white p-2.5 flex-col justify-between shrink-0 shadow-sm">
+               <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-200 line-clamp-1">${escapeHTML(book.author)}</span>
+               <span class="text-xs font-bold leading-snug line-clamp-3">${escapeHTML(book.title)}</span>
+             </div>`
+          : `<div class="w-20 h-28 sm:w-24 sm:h-32 rounded-xl bg-gradient-to-br from-indigo-600 to-slate-800 text-white p-2.5 flex flex-col justify-between shrink-0 shadow-sm">
+               <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-200 line-clamp-1">${escapeHTML(book.author)}</span>
+               <span class="text-xs font-bold leading-snug line-clamp-3">${escapeHTML(book.title)}</span>
+             </div>`;
+
+        const releaseBadge = book.isUpcoming
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+               <i data-lucide="sparkles" class="w-3 h-3"></i>
+               ${book.publishYear && book.publishYear > CURRENT_YEAR ? 'Coming Soon' : 'New / Upcoming'} (${book.publishYear || CURRENT_YEAR})
+             </span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
+               ${escapeHTML(book.publishDate || 'Unread Backlist')}
+             </span>`;
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs hover:shadow-md transition-shadow flex flex-col justify-between gap-3.5">
+            <div class="flex gap-3.5">
+              ${coverHtml}
+              <div class="min-w-0 flex-1 flex flex-col justify-between">
+                <div>
+                  <div class="mb-1.5">${releaseBadge}</div>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2" title="${escapeAttr(book.title)}">
+                    ${escapeHTML(book.title)}
+                  </h3>
+                  <p class="text-xs sm:text-sm font-medium text-indigo-600 mt-0.5 truncate">
+                    ${escapeHTML(book.author)}
+                  </p>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2">
+                  Not on your Already Read shelf
+                </p>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
+              <button onclick="markDiscoveryAsRead('${escapeAttr(book.id)}')" class="touch-target flex-1 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors" title="Move to Already Read shelf">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                <span>Mark Read</span>
+              </button>
+
+              <button onclick="toggleWishlist('${escapeAttr(book.id)}')" class="touch-target px-3 py-2 rounded-xl border ${isSaved ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'} text-xs font-semibold flex items-center justify-center gap-1 transition-colors" title="Save to Wish List">
+                <i data-lucide="bookmark" class="w-3.5 h-3.5 ${isSaved ? 'fill-amber-500 text-amber-500' : ''}"></i>
+              </button>
+
+              <a href="${libbyUrl}" target="_blank" rel="noopener noreferrer" class="touch-target px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors" title="Search your library on Libby">
+                <span>Libby</span>
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    function renderAuthorsList() {
+      const container = document.getElementById('authors-list-container');
+      const empty = document.getElementById('authors-empty-state');
+
+      if (state.authors.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      container.innerHTML = state.authors.map(author => {
+        const unreadCount = state.discoveries.filter(d =>
+          d.author.toLowerCase() === author.name.toLowerCase() && !isBookAlreadyRead(d.title, d.author)
+        ).length;
+        const isActive = author.active !== false;
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-700 font-bold text-base flex items-center justify-center shrink-0">
+                  ${escapeHTML(author.name.charAt(0).toUpperCase())}
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-base font-bold text-slate-900 truncate">${escapeHTML(author.name)}</h3>
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-0.5">
+                    <span><strong class="text-slate-700">${author.booksReadCount || 0}</strong> read</span>
+                    <span>•</span>
+                    <span><strong class="text-indigo-600">${unreadCount}</strong> unread found</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Weekly Check Toggle -->
+              <button onclick="toggleAuthorActive('${escapeAttr(author.id)}')" class="touch-target px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">
+                ${isActive ? 'Weekly: ON' : 'Paused'}
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs text-slate-500">
+              <span>${author.lastChecked ? `Scanned ${new Date(author.lastChecked).toLocaleDateString()}` : 'Pending first scan'}</span>
+              <div class="flex items-center gap-2">
+                <button onclick="filterByAuthorAndGo('${escapeAttr(author.name)}')" class="touch-target px-2.5 py-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 font-semibold">
+                  View Books
+                </button>
+                <button onclick="removeAuthor('${escapeAttr(author.id)}')" class="touch-target px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-medium">
+                  Remove
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.filterByAuthorAndGo = function (authorName) {
+      switchTab('discover');
+      const select = document.getElementById('discover-author-filter');
+      if (select) {
+        select.value = authorName;
+        renderDiscoverFeed();
+      }
+    };
+
+    window.renderReadShelf = function () {
+      const tbody = document.getElementById('read-table-body');
+      const empty = document.getElementById('read-empty-state');
+      const query = (document.getElementById('read-search')?.value || '').toLowerCase().trim();
+
+      const filtered = state.readBooks.filter(b => {
+        if (!query) return true;
+        return `${b.title} ${b.author}`.toLowerCase().includes(query);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      tbody.innerHTML = filtered.map(b => {
+        const badgeColor = b.source === 'Libby Import'
+          ? 'bg-purple-50 text-purple-700 border-purple-200'
+          : (b.source === 'Excel Upload' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-200');
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="py-3 px-4 font-semibold text-slate-900">${escapeHTML(b.title)}</td>
+            <td class="py-3 px-4 text-slate-600">${escapeHTML(b.author)}</td>
+            <td class="py-3 px-4 hidden sm:table-cell">
+              <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium border ${badgeColor}">
+                ${escapeHTML(b.source || 'Manual')}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-500 hidden md:table-cell">${escapeHTML(b.dateAdded || '')}</td>
+            <td class="py-3 px-4 text-right">
+              <button onclick="removeReadBook('${escapeAttr(b.id)}')" class="touch-target px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50">
+                Remove
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    // =========================================================================
+    // MODAL & TOAST UTILITIES
+    // =========================================================================
+    window.openSyncModal = function () {
+      document.getElementById('sync-modal').classList.remove('hidden');
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    window.closeSyncModal = function () {
+      document.getElementById('sync-modal').classList.add('hidden');
+    };
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-slate-900 text-white border-slate-800',
+        error: 'bg-rose-600 text-white border-rose-700',
+        info: 'bg-white text-slate-800 border-slate-200 shadow-lg'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border text-xs sm:text-sm font-medium shadow-md transition-all duration-300 flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // DRAG AND DROP LISTENERS & BOOTSTRAP
+    // =========================================================================
+    function setupDragAndDrop() {
+      [
+        { id: 'libby-dropzone', source: 'Libby Import' },
+        { id: 'excel-dropzone', source: 'Excel Upload' }
+      ].forEach(({ id, source }) => {
+        const zone = document.getElementById(id);
+        if (!zone) return;
+        ['dragenter', 'dragover'].forEach(evt => {
+          zone.addEventListener(evt, e => {
+            e.preventDefault();
+            zone.classList.add('border-indigo-500', 'bg-indigo-50/60');
+          });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+          zone.addEventListener(evt, e => {
+            e.preventDefault();
+            zone.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+          });
+        });
+        zone.addEventListener('drop', e => {
+          const file = e.dataTransfer?.files?.[0];
+          if (file) {
+            handleSpreadsheetUpload({ target: { files: [file], value: '' } }, source);
+          }
+        });
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) window.lucide.createIcons();
+      setupDragAndDrop();
+      renderAll();
+      initCloudStorage();
+    });
+  </script>
+</body>
+</html>
