@@ -1,0 +1,2357 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamVault — TV Show Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <!-- SheetJS for CSV / Excel Parsing & Export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        cinema: {
+                            950: '#07090e',
+                            900: '#0d111a',
+                            800: '#151c2c',
+                            700: '#1f2940',
+                            600: '#2e3b59',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-cinema-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-30 bg-cinema-950/80 backdrop-blur-xl border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <i class="fa-solid fa-clapperboard text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">
+                        StreamVault
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block leading-none">Personal TV Tracker</p>
+                </div>
+            </div>
+
+            <!-- Add Show CTA & Cloud Sync Indicator -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div id="syncStatus" class="hidden xl:flex items-center gap-2 text-xs text-slate-400 bg-cinema-900 px-3 py-1.5 rounded-full border border-slate-800">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>Synced</span>
+                </div>
+
+                <!-- Refresh Live Air Dates Button -->
+                <button id="refreshAirDatesBtn" class="bg-cinema-800 hover:bg-cinema-700 border border-slate-700/80 active:scale-95 text-slate-200 font-semibold px-3 sm:px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer" title="Check TVmaze for live upcoming episode air dates">
+                    <i id="refreshAirDatesIcon" class="fa-solid fa-satellite-dish text-amber-400"></i>
+                    <span class="hidden md:inline">Refresh Air Dates</span>
+                </button>
+
+                <!-- Import CSV / Excel Button -->
+                <button id="openImportModalBtn" class="bg-cinema-800 hover:bg-cinema-700 border border-slate-700/80 active:scale-95 text-slate-200 font-semibold px-3 sm:px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer" title="Import CSV or Excel">
+                    <i class="fa-solid fa-file-import text-indigo-400"></i>
+                    <span class="hidden sm:inline">Import CSV / Excel</span>
+                </button>
+
+                <!-- Export / Backup Dropdown -->
+                <div class="relative" id="exportDropdownWrapper">
+                    <button id="exportMenuBtn" class="bg-cinema-800 hover:bg-cinema-700 border border-slate-700/80 active:scale-95 text-slate-200 font-semibold px-3 sm:px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer" title="Export or Backup Watchlist">
+                        <i class="fa-solid fa-download text-emerald-400"></i>
+                        <span class="hidden sm:inline">Export</span>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+                    </button>
+                    <div id="exportDropdown" class="hidden absolute right-0 mt-2 w-52 bg-cinema-900 border border-slate-700 rounded-2xl shadow-2xl py-1.5 z-40">
+                        <button id="exportExcelBtn" class="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-200 hover:bg-cinema-800 flex items-center gap-2.5 cursor-pointer transition-colors">
+                            <i class="fa-solid fa-file-excel text-emerald-400 text-sm"></i>
+                            <div>
+                                <div class="font-semibold text-white">Export Excel (.xlsx)</div>
+                                <div class="text-[10px] text-slate-400">Formatted spreadsheet backup</div>
+                            </div>
+                        </button>
+                        <button id="exportCsvBtn" class="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-200 hover:bg-cinema-800 flex items-center gap-2.5 cursor-pointer transition-colors">
+                            <i class="fa-solid fa-file-csv text-sky-400 text-sm"></i>
+                            <div>
+                                <div class="font-semibold text-white">Export CSV (.csv)</div>
+                                <div class="text-[10px] text-slate-400">Universal plain-text backup</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <button id="openAddModalBtn" class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-semibold px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all cursor-pointer">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Add Show</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+
+        <!-- Summary Statistics Dashboard -->
+        <section aria-label="Statistics Overview" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4">
+            <!-- Total Tracked -->
+            <div class="bg-cinema-900/90 border border-slate-800/80 rounded-2xl p-4 flex flex-col justify-between shadow-sm">
+                <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                    <span>Total Shows</span>
+                    <i class="fa-solid fa-tv text-indigo-400"></i>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="statTotal" class="text-2xl sm:text-3xl font-extrabold text-white">0</span>
+                    <span id="statCompleted" class="text-xs text-emerald-400 font-medium">0 watched</span>
+                </div>
+            </div>
+
+            <!-- Favorites Stat Card (Clickable Quick Toggle) -->
+            <button id="statFavoritesCard" type="button" class="text-left bg-cinema-900/90 hover:bg-cinema-800/90 border border-amber-500/30 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all cursor-pointer group">
+                <div class="flex items-center justify-between text-amber-300 text-xs font-semibold mb-2">
+                    <span>Favorites</span>
+                    <i class="fa-solid fa-heart text-rose-400 group-hover:scale-110 transition-transform"></i>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="statFavorites" class="text-2xl sm:text-3xl font-extrabold text-white">0</span>
+                    <span class="text-[11px] text-slate-400 font-medium">following</span>
+                </div>
+            </button>
+
+            <!-- Watching Now -->
+            <div class="bg-cinema-900/90 border border-slate-800/80 rounded-2xl p-4 flex flex-col justify-between shadow-sm">
+                <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                    <span>Watching</span>
+                    <i class="fa-solid fa-play text-amber-400"></i>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="statWatching" class="text-2xl sm:text-3xl font-extrabold text-white">0</span>
+                    <span id="statWatchlist" class="text-xs text-slate-400 font-medium">0 watchlist</span>
+                </div>
+            </div>
+
+            <!-- Netflix Breakdown -->
+            <div class="bg-cinema-900/90 border border-red-950/60 rounded-2xl p-4 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-3 -bottom-3 text-red-600/10 text-5xl font-black pointer-events-none">N</div>
+                <div class="flex items-center justify-between text-xs font-semibold text-red-400 mb-2">
+                    <span>Netflix</span>
+                    <span class="w-2 h-2 rounded-full bg-red-600"></span>
+                </div>
+                <div class="text-2xl font-bold text-white" id="statNetflix">0</div>
+            </div>
+
+            <!-- Apple TV+ Breakdown -->
+            <div class="bg-cinema-900/90 border border-slate-700/60 rounded-2xl p-4 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-2 -bottom-3 text-slate-400/10 text-4xl font-black pointer-events-none">tv+</div>
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-200 mb-2">
+                    <span>Apple TV+</span>
+                    <span class="w-2 h-2 rounded-full bg-slate-200"></span>
+                </div>
+                <div class="text-2xl font-bold text-white" id="statApple">0</div>
+            </div>
+
+            <!-- Prime Video Breakdown -->
+            <div class="bg-cinema-900/90 border border-sky-950/60 rounded-2xl p-4 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-2 -bottom-3 text-sky-400/10 text-4xl font-black pointer-events-none">Prime</div>
+                <div class="flex items-center justify-between text-xs font-semibold text-sky-400 mb-2">
+                    <span>Prime Video</span>
+                    <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                </div>
+                <div class="text-2xl font-bold text-white" id="statPrime">0</div>
+            </div>
+
+            <!-- HBO (Max) Breakdown -->
+            <div class="bg-cinema-900/90 border border-purple-950/60 rounded-2xl p-4 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-2 -bottom-3 text-purple-500/10 text-4xl font-black pointer-events-none">HBO</div>
+                <div class="flex items-center justify-between text-xs font-semibold text-purple-400 mb-2">
+                    <span>HBO / Max</span>
+                    <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                </div>
+                <div class="text-2xl font-bold text-white" id="statHBO">0</div>
+            </div>
+        </section>
+
+        <!-- Upcoming Episodes Release Radar Strip -->
+        <section id="upcomingRadarSection" aria-label="Upcoming Episodes Radar" class="bg-gradient-to-r from-cinema-900 via-cinema-900/95 to-indigo-950/40 border border-indigo-500/25 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-calendar-day"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-sm sm:text-base font-bold text-white">Upcoming Episodes Radar</h2>
+                            <span id="radarStatusPill" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">Live Schedule</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400">Next air dates via TVmaze • Click calendar icon for <code class="text-slate-300">.ics</code> reminder</p>
+                    </div>
+                </div>
+
+                <!-- Radar Scope Toggle: Favorites Only vs All Tracked -->
+                <div class="flex items-center gap-1.5 bg-cinema-950 p-1 rounded-xl border border-slate-800">
+                    <button id="radarScopeFavBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1.5">
+                        <i class="fa-solid fa-heart text-[10px]"></i>
+                        <span>Favorites Only</span>
+                    </button>
+                    <button id="radarScopeAllBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all cursor-pointer">
+                        All Tracked
+                    </button>
+                </div>
+            </div>
+
+            <!-- Horizontal Scrollable Cards for Upcoming / Renewed Shows -->
+            <div id="upcomingRadarList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <!-- Populated dynamically -->
+            </div>
+        </section>
+
+        <!-- Search & Filter Controls -->
+        <section aria-label="Filter and Search Controls" class="bg-cinema-900/60 border border-slate-800/80 rounded-2xl p-4 space-y-4">
+            <div class="flex flex-col lg:flex-row gap-4 justify-between">
+                <!-- Platform Filter Pills -->
+                <div class="flex flex-wrap items-center gap-2" id="platformFilters">
+                    <button data-platform="ALL" class="platform-filter-btn active px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-indigo-600 text-white shadow-md shadow-indigo-600/20">
+                        All Services
+                    </button>
+                    <button data-platform="Netflix" class="platform-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-cinema-800 text-slate-300 hover:bg-cinema-700 border border-slate-700/50 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-red-600"></span> Netflix
+                    </button>
+                    <button data-platform="Apple TV+" class="platform-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-cinema-800 text-slate-300 hover:bg-cinema-700 border border-slate-700/50 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-slate-200"></span> Apple TV+
+                    </button>
+                    <button data-platform="Prime Video" class="platform-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-cinema-800 text-slate-300 hover:bg-cinema-700 border border-slate-700/50 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-sky-400"></span> Prime Video
+                    </button>
+                    <button data-platform="HBO" class="platform-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-cinema-800 text-slate-300 hover:bg-cinema-700 border border-slate-700/50 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-purple-500"></span> HBO
+                    </button>
+                </div>
+
+                <!-- Search Bar -->
+                <div class="relative w-full lg:w-80">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="searchInput" placeholder="Search titles or notes..." class="w-full bg-cinema-950 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-9 py-2 text-sm text-white placeholder-slate-500 outline-none transition-all">
+                    <button id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Status Filter Tabs & Sort -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+                <div class="flex flex-wrap items-center gap-1.5" id="statusFilters">
+                    <button data-status="ALL" class="status-filter-btn active px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-700/80 text-white transition-all cursor-pointer">
+                        All Statuses
+                    </button>
+                    <button data-status="Watching" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-cinema-800 transition-all cursor-pointer">
+                        Watching
+                    </button>
+                    <button data-status="Completed" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-cinema-800 transition-all cursor-pointer">
+                        Completed
+                    </button>
+                    <button data-status="Watchlist" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-cinema-800 transition-all cursor-pointer">
+                        Watchlist
+                    </button>
+
+                    <span class="h-4 w-px bg-slate-800 mx-1 hidden sm:inline-block"></span>
+
+                    <!-- Favorites Only Filter Pill -->
+                    <button id="favoritesOnlyFilterBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 bg-cinema-800 hover:bg-cinema-700 border border-slate-700/60 transition-all cursor-pointer flex items-center gap-1.5">
+                        <i class="fa-solid fa-heart text-rose-400 text-[11px]"></i>
+                        <span>Favorites Only</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2 text-xs text-slate-400">
+                    <label for="sortSelect">Sort:</label>
+                    <select id="sortSelect" class="bg-cinema-950 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-slate-200 outline-none focus:border-indigo-500 cursor-pointer">
+                        <option value="updated">Recently Updated</option>
+                        <option value="airdate">Next Air Date</option>
+                        <option value="rating">Highest Rated</option>
+                        <option value="title">Title (A–Z)</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Shows Grid -->
+        <section aria-label="TV Shows List">
+            <div id="showsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Show cards rendered dynamically here -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden flex-col items-center justify-center text-center py-16 px-4 bg-cinema-900/40 border border-dashed border-slate-800 rounded-3xl">
+                <div class="w-16 h-16 rounded-2xl bg-cinema-800 flex items-center justify-center text-slate-400 text-2xl mb-4">
+                    <i class="fa-solid fa-film"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">No shows match your filters</h3>
+                <p class="text-sm text-slate-400 max-w-md mb-5">Try clearing your search query, switching platform filters, or add a brand new show to your vault.</p>
+                <button id="resetFiltersBtn" class="px-4 py-2 rounded-xl bg-cinema-800 hover:bg-cinema-700 text-sm font-medium text-white border border-slate-700 transition-all cursor-pointer">
+                    Reset All Filters
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Add / Edit Show Modal -->
+    <div id="showModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-cinema-900 border border-slate-700/80 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden animate-fade-in">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 bg-cinema-800/60 border-b border-slate-800 flex items-center justify-between">
+                <h2 id="modalTitle" class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-tv text-indigo-400"></i>
+                    <span>Add New Show</span>
+                </h2>
+                <button type="button" id="closeModalBtn" class="w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/50 flex items-center justify-center transition-colors cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Modal Form Body -->
+            <form id="showForm" class="p-6 space-y-4">
+                <input type="hidden" id="showIdInput" value="">
+
+                <!-- Show Title & Favorite Toggle -->
+                <div class="flex items-end gap-3">
+                    <div class="flex-1">
+                        <label for="titleInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Show Title *</label>
+                        <input type="text" id="titleInput" required placeholder="e.g., Severance, Stranger Things, The Bear..." class="w-full bg-cinema-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition-all">
+                    </div>
+                    <label class="cursor-pointer shrink-0 select-none">
+                        <input type="checkbox" id="favoriteInput" class="peer sr-only">
+                        <div class="px-3.5 py-2.5 rounded-xl border border-slate-700 bg-cinema-950 text-slate-400 peer-checked:border-rose-500/60 peer-checked:bg-rose-950/40 peer-checked:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-all">
+                            <i class="fa-solid fa-heart"></i>
+                            <span>Favorite</span>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Streaming Service Selection -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Streaming Platform *</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="platformRadioGroup">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="platform" value="Netflix" class="peer sr-only" checked>
+                            <div class="p-2.5 rounded-xl border border-slate-700 bg-cinema-950 text-center text-xs font-semibold text-slate-300 peer-checked:border-red-500 peer-checked:bg-red-950/40 peer-checked:text-red-400 transition-all">
+                                Netflix
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="platform" value="Apple TV+" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl border border-slate-700 bg-cinema-950 text-center text-xs font-semibold text-slate-300 peer-checked:border-slate-200 peer-checked:bg-slate-800 peer-checked:text-white transition-all">
+                                Apple TV+
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="platform" value="Prime Video" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl border border-slate-700 bg-cinema-950 text-center text-xs font-semibold text-slate-300 peer-checked:border-sky-400 peer-checked:bg-sky-950/40 peer-checked:text-sky-400 transition-all">
+                                Prime Video
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="platform" value="HBO" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl border border-slate-700 bg-cinema-950 text-center text-xs font-semibold text-slate-300 peer-checked:border-purple-500 peer-checked:bg-purple-950/40 peer-checked:text-purple-400 transition-all">
+                                HBO
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Watch Status & Rating -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="statusInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Watch Status</label>
+                        <select id="statusInput" class="w-full bg-cinema-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none cursor-pointer">
+                            <option value="Watching">Watching</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Watchlist">Watchlist</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Rating</label>
+                        <div class="flex items-center gap-1.5 bg-cinema-950 border border-slate-700 rounded-xl px-3 py-2" id="starRatingSelector">
+                            <button type="button" data-star="1" class="star-btn text-lg text-slate-600 hover:scale-110 transition-transform cursor-pointer"><i class="fa-solid fa-star"></i></button>
+                            <button type="button" data-star="2" class="star-btn text-lg text-slate-600 hover:scale-110 transition-transform cursor-pointer"><i class="fa-solid fa-star"></i></button>
+                            <button type="button" data-star="3" class="star-btn text-lg text-slate-600 hover:scale-110 transition-transform cursor-pointer"><i class="fa-solid fa-star"></i></button>
+                            <button type="button" data-star="4" class="star-btn text-lg text-slate-600 hover:scale-110 transition-transform cursor-pointer"><i class="fa-solid fa-star"></i></button>
+                            <button type="button" data-star="5" class="star-btn text-lg text-slate-600 hover:scale-110 transition-transform cursor-pointer"><i class="fa-solid fa-star"></i></button>
+                            <button type="button" id="clearRatingBtn" class="ml-auto text-[11px] text-slate-400 hover:text-white cursor-pointer">Clear</button>
+                        </div>
+                        <input type="hidden" id="ratingInput" value="0">
+                    </div>
+                </div>
+
+                <!-- Season & Episode Progress -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="seasonInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Current Season</label>
+                        <input type="number" id="seasonInput" min="1" max="99" value="1" class="w-full bg-cinema-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+                    </div>
+                    <div>
+                        <label for="episodeInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Current Episode</label>
+                        <input type="number" id="episodeInput" min="0" max="999" value="1" class="w-full bg-cinema-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+                    </div>
+                </div>
+
+                <!-- Optional Notes -->
+                <div>
+                    <label for="notesInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Notes / Thoughts (Optional)</label>
+                    <textarea id="notesInput" rows="2" placeholder="Favorite episode, who recommended it, or quick review..." class="w-full bg-cinema-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none resize-none"></textarea>
+                </div>
+
+                <!-- Submit Actions -->
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="button" id="cancelModalBtn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition-colors cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/25 transition-all cursor-pointer">
+                        Save Show
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Delete Confirmation Modal -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-cinema-900 border border-slate-700 rounded-3xl w-full max-w-sm p-6 shadow-2xl text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center mx-auto text-xl">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-white">Remove Show?</h3>
+                <p class="text-sm text-slate-400 mt-1">Are you sure you want to delete <span id="deleteShowTitle" class="text-white font-semibold"></span> from your list?</p>
+            </div>
+            <div class="flex items-center justify-center gap-3 pt-2">
+                <button id="cancelDeleteBtn" class="flex-1 py-2.5 rounded-xl text-sm font-medium bg-cinema-800 hover:bg-cinema-700 text-slate-200 transition-colors cursor-pointer">
+                    Keep It
+                </button>
+                <button id="confirmDeleteBtn" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-500 text-white transition-colors cursor-pointer">
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import CSV / Excel Modal -->
+    <div id="importModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-cinema-900 border border-slate-700/80 rounded-3xl w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <!-- Header -->
+            <div class="px-6 py-4 bg-cinema-800/60 border-b border-slate-800 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
+                        <i class="fa-solid fa-file-import"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white leading-tight">Import Watch History & Spreadsheets</h2>
+                        <p class="text-[11px] text-slate-400">Supports Netflix <code class="text-slate-300">ViewingActivity.csv</code>, custom CSV, or Excel (.xlsx / .xls)</p>
+                    </div>
+                </div>
+                <button id="closeImportModalBtn" class="w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/50 flex items-center justify-center transition-colors cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-6 overflow-y-auto space-y-5 flex-1">
+                <!-- Step 1: Upload Zone & Templates -->
+                <div id="importUploadSection" class="space-y-4">
+                    <!-- Drag and Drop Box -->
+                    <label id="dropZone" for="importFileInput" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-cinema-950/70 hover:bg-cinema-950 rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all group">
+                        <div class="w-12 h-12 rounded-2xl bg-cinema-800 group-hover:bg-indigo-600/20 text-indigo-400 flex items-center justify-center text-xl mb-3 transition-colors">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-white">Click to upload or drag & drop your file here</p>
+                        <p class="text-xs text-slate-400 mt-1">Accepts <span class="text-slate-300 font-medium">.csv</span>, <span class="text-slate-300 font-medium">.xlsx</span>, or <span class="text-slate-300 font-medium">.xls</span></p>
+                        <input type="file" id="importFileInput" accept=".csv,.xlsx,.xls" class="hidden">
+                    </label>
+
+                    <!-- Helper Info & Sample Template Download -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        <div class="bg-cinema-950/60 border border-slate-800 rounded-2xl p-4 space-y-1.5">
+                            <div class="font-bold text-red-400 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                                <span>Netflix Viewing Activity Auto-Detect</span>
+                            </div>
+                            <p class="text-slate-400 leading-relaxed">
+                                Upload your official Netflix <code class="text-slate-300">ViewingActivity.csv</code>. StreamVault automatically groups episodes by show title, counts watched episodes, and detects the latest season.
+                            </p>
+                        </div>
+                        <div class="bg-cinema-950/60 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between space-y-2">
+                            <div>
+                                <div class="font-bold text-indigo-400 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-table"></i>
+                                    <span>Custom Multi-Platform Spreadsheet</span>
+                                </div>
+                                <p class="text-slate-400 mt-1 leading-relaxed">
+                                    Bulk import Apple TV+, Prime Video, HBO, and Netflix shows using columns: <code class="text-slate-300">Title, Platform, Status, Season, Episode, Rating, Favorite, Notes</code>.
+                                </p>
+                            </div>
+                            <div class="pt-1">
+                                <button type="button" id="downloadTemplateBtn" class="inline-flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 font-semibold cursor-pointer">
+                                    <i class="fa-solid fa-file-arrow-down"></i>
+                                    <span>Download Sample Template (.xlsx)</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Import Preview & Options -->
+                <div id="importPreviewSection" class="hidden space-y-4">
+                    <!-- Detected Format Banner & Import Controls -->
+                    <div class="bg-cinema-950 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span id="detectedFormatBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                    Detected Format
+                                </span>
+                                <span id="importFileName" class="text-xs text-slate-400 truncate max-w-[200px]">file.csv</span>
+                            </div>
+                            <p id="importSummaryText" class="text-sm font-semibold text-white mt-1.5">Found 0 shows ready to import</p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-3">
+                            <!-- Netflix Content Scope (Series Only vs All Titles) -->
+                            <div id="netflixContentFilterWrap" class="hidden">
+                                <label for="netflixContentFilter" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Netflix Content</label>
+                                <select id="netflixContentFilter" class="bg-cinema-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none focus:border-indigo-500 cursor-pointer">
+                                    <option value="SERIES_ONLY">TV Series Only (Recommended)</option>
+                                    <option value="ALL">All Titles (Series + Movies)</option>
+                                </select>
+                            </div>
+
+                            <!-- Netflix Default Status Selector -->
+                            <div id="netflixDefaultStatusWrap" class="hidden">
+                                <label for="netflixDefaultStatus" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Netflix Default Status</label>
+                                <select id="netflixDefaultStatus" class="bg-cinema-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none focus:border-indigo-500 cursor-pointer">
+                                    <option value="Completed">Completed</option>
+                                    <option value="Watching">Watching</option>
+                                </select>
+                            </div>
+
+                            <!-- Duplicate Handling Selector -->
+                            <div>
+                                <label for="duplicatePolicySelect" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">If Show Already Exists</label>
+                                <select id="duplicatePolicySelect" class="bg-cinema-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none focus:border-indigo-500 cursor-pointer">
+                                    <option value="merge">Merge (Update Season/Ep)</option>
+                                    <option value="skip">Skip Duplicates</option>
+                                    <option value="add">Import as New Entry</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preview Table -->
+                    <div class="border border-slate-800 rounded-2xl overflow-hidden bg-cinema-950/60">
+                        <div class="max-h-64 overflow-y-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-cinema-800/90 text-slate-300 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="py-2.5 px-3 font-semibold">Show Title</th>
+                                        <th class="py-2.5 px-3 font-semibold">Platform</th>
+                                        <th class="py-2.5 px-3 font-semibold">Status</th>
+                                        <th class="py-2.5 px-3 font-semibold">Progress</th>
+                                        <th class="py-2.5 px-3 font-semibold">Match</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="importPreviewBody" class="divide-y divide-slate-800/80 text-slate-300">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs">
+                        <button type="button" id="chooseDifferentFileBtn" class="text-slate-400 hover:text-white flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-arrow-left"></i>
+                            <span>Choose a different file</span>
+                        </button>
+                        <span id="duplicateCountNote" class="text-amber-400 font-medium"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-6 py-4 bg-cinema-800/40 border-t border-slate-800 flex items-center justify-end gap-3 shrink-0">
+                <button type="button" id="cancelImportBtn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition-colors cursor-pointer">
+                    Cancel
+                </button>
+                <button type="button" id="confirmImportBtn" disabled class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:pointer-events-none text-white shadow-lg shadow-indigo-600/25 transition-all cursor-pointer flex items-center gap-2">
+                    <i class="fa-solid fa-check"></i>
+                    <span id="confirmImportBtnText">Import Shows</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-cinema-800 border border-slate-700 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-sm font-medium">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastMessage">Show saved!</span>
+        </div>
+    </div>
+
+    <!-- Application Logic with Firebase Firestore Persistence & In-Memory Fallback -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Pre-populated sample shows (including active/running series for live TVmaze schedule lookups)
+        const SAMPLE_SHOWS = [
+            {
+                title: "Severance",
+                platform: "Apple TV+",
+                status: "Watching",
+                season: 2,
+                episode: 4,
+                rating: 5,
+                favorite: true,
+                notes: "Mind-bending sci-fi thriller. The cinematography and tension are unmatched.",
+                updatedAt: Date.now() - 10000
+            },
+            {
+                title: "The Last of Us",
+                platform: "HBO",
+                status: "Completed",
+                season: 2,
+                episode: 1,
+                rating: 5,
+                favorite: true,
+                notes: "Episode 3 is a masterpiece. Watching every new episode on Sunday!",
+                updatedAt: Date.now() - 20000
+            },
+            {
+                title: "The Bear",
+                platform: "Netflix",
+                status: "Watching",
+                season: 3,
+                episode: 5,
+                rating: 5,
+                favorite: true,
+                notes: "Intense kitchen drama—every episode feels like a mini-movie.",
+                updatedAt: Date.now() - 25000
+            },
+            {
+                title: "Shrinking",
+                platform: "Apple TV+",
+                status: "Watching",
+                season: 2,
+                episode: 6,
+                rating: 5,
+                favorite: true,
+                notes: "Heartwarming and hilarious writing.",
+                updatedAt: Date.now() - 30000
+            },
+            {
+                title: "Reacher",
+                platform: "Prime Video",
+                status: "Watching",
+                season: 3,
+                episode: 2,
+                rating: 4,
+                favorite: false,
+                notes: "Great action pacing and detective work.",
+                updatedAt: Date.now() - 35000
+            },
+            {
+                title: "Stranger Things",
+                platform: "Netflix",
+                status: "Completed",
+                season: 4,
+                episode: 9,
+                rating: 4,
+                favorite: true,
+                notes: "Incredible 80s nostalgia and synth soundtrack.",
+                updatedAt: Date.now() - 40000
+            },
+            {
+                title: "House of the Dragon",
+                platform: "HBO",
+                status: "Watchlist",
+                season: 2,
+                episode: 1,
+                rating: 4,
+                favorite: false,
+                notes: "Recommended by friends—catching up before Season 3.",
+                updatedAt: Date.now() - 50000
+            }
+        ];
+
+        // Application State
+        let shows = [];
+        let activePlatform = "ALL";
+        let activeStatus = "ALL";
+        let filterFavoritesOnly = false;
+        let radarScopeFavoritesOnly = true;
+        let searchQuery = "";
+        let sortBy = "updated";
+        let showToDeleteId = null;
+
+        // Import State
+        let parsedImportShows = [];
+        let rawNetflixRowsCache = [];
+        let detectedImportMode = "CUSTOM"; // "NETFLIX" | "CUSTOM"
+
+        // LocalStorage Keys
+        // Sync schedules for tracked shows (prioritizing Favorites & Watching, capped per batch for large libraries)
+        async function syncAllSchedules(forceRefresh = false) {
+            if (isRefreshingSchedules || shows.length === 0) return;
+            isRefreshingSchedules = true;
+
+            const refreshIcon = document.getElementById('refreshAirDatesIcon');
+            const radarPill = document.getElementById('radarStatusPill');
+            if (refreshIcon) refreshIcon.classList.add('fa-spin');
+            if (radarPill) radarPill.textContent = 'Checking TVmaze...';
+
+            // Prioritize Favorites first, then Watching, then others (cap at 35 per auto-sync so 2,000+ imports stay snappy)
+            const prioritized = [...shows].sort((a, b) => {
+                const scoreA = (a.favorite ? 10 : 0) + (a.status === 'Watching' ? 5 : 0);
+                const scoreB = (b.favorite ? 10 : 0) + (b.status === 'Watching' ? 5 : 0);
+                return scoreB - scoreA;
+            });
+            const uniqueTitles = [...new Set(prioritized.map(s => s.title.trim()).filter(Boolean))].slice(0, 35);
+
+            for (const title of uniqueTitles) {
+                const key = normalizeTitleKey(title);
+                const cached = scheduleCache[key];
+                const needsFetch = forceRefresh || !cached || (Date.now() - cached.fetchedAt) >= TVMAZE_CACHE_TTL_MS;
+
+                if (needsFetch) {
+                    await fetchShowScheduleFromTVmaze(title, forceRefresh);
+                    await new Promise(res => setTimeout(res, 150));
+                }
+            }
+
+            isRefreshingSchedules = false;
+            if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+            if (radarPill) radarPill.textContent = 'Live Schedule';
+
+            updateUI();
+            if (forceRefresh) {
+                showToast(`Air dates updated for ${uniqueTitles.length} priority show${uniqueTitles.length === 1 ? '' : 's'}!`);
+            }
+        }
+
+        function saveScheduleCache() {
+            try {
+                localStorage.setItem(TVMAZE_CACHE_KEY, JSON.stringify(scheduleCache));
+            } catch (e) {
+                console.warn("Could not save TVmaze cache:", e);
+            }
+        }
+
+        // Initialize Storage (Firestore if available in environment, otherwise localStorage/memory)
+        async function initStorage() {
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    currentUser = auth.currentUser;
+                    if (currentUser) {
+                        useCloudStorage = true;
+                        await setupFirestoreListener();
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.warn("Falling back to local browser storage:", err);
+            }
+
+            // Fallback: Load from localStorage if available, otherwise seed sample shows
+            try {
+                const savedLocal = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (savedLocal) {
+                    const parsed = JSON.parse(savedLocal);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        shows = parsed;
+                        updateUI();
+                        syncAllSchedules(false);
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn("Unable to read localStorage:", e);
+            }
+
+            shows = SAMPLE_SHOWS.map((item, idx) => ({
+                id: 'local-' + (idx + 1),
+                ...item
+            }));
+            persistLocalShows();
+            updateUI();
+            syncAllSchedules(false);
+        }
+
+        // Set up real-time Firestore listener on private user path
+        async function setupFirestoreListener() {
+            if (!currentUser || !db) return;
+            const showsColRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'tv_shows');
+
+            try {
+                const snapshot = await getDocs(showsColRef);
+                if (snapshot.empty) {
+                    for (const sample of SAMPLE_SHOWS) {
+                        await addDoc(showsColRef, sample);
+                    }
+                }
+            } catch (e) {
+                console.error("Error seeding sample shows:", e);
+            }
+
+            onSnapshot(showsColRef, (snapshot) => {
+                shows = snapshot.docs.map(docSnap => ({
+                    id: docSnap.id,
+                    ...docSnap.data()
+                }));
+                updateUI();
+                syncAllSchedules(false);
+            }, (error) => {
+                console.error("Firestore listener error:", error);
+            });
+        }
+
+        function persistLocalShows() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(shows));
+            } catch (e) {
+                console.warn("Unable to write localStorage:", e);
+            }
+        }
+
+        // ==========================================
+        // TVMAZE LIVE AIR DATE LOOKUP ENGINE
+        // ==========================================
+        function normalizeTitleKey(title) {
+            return String(title || '').trim().toLowerCase();
+        }
+
+        function stripHtmlTags(html) {
+            if (!html) return '';
+            return String(html).replace(/<[^>]*>?/gm, '').trim();
+        }
+
+        function formatEpisodeCode(season, number) {
+            const s = String(season || 1).padStart(2, '0');
+            const e = String(number || 1).padStart(2, '0');
+            return `S${s}E${e}`;
+        }
+
+        function getRelativeDateInfo(airdateStr, airstampStr) {
+            if (!airdateStr) return null;
+            // Parse YYYY-MM-DD in local calendar date to avoid timezone day-shift bugs
+            const parts = airdateStr.split('-').map(Number);
+            if (parts.length !== 3) return null;
+
+            const airDateLocal = new Date(parts[0], parts[1] - 1, parts[2]);
+            const now = new Date();
+            const todayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+            const diffMs = airDateLocal.getTime() - todayLocal.getTime();
+            const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+
+            const formattedShort = airDateLocal.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: airDateLocal.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
+            });
+
+            if (diffDays < 0) {
+                return { diffDays, label: `Aired ${formattedShort}`, formattedShort, urgency: 'past' };
+            }
+            if (diffDays === 0) {
+                return { diffDays: 0, label: 'Airs Today!', formattedShort, urgency: 'today' };
+            }
+            if (diffDays === 1) {
+                return { diffDays: 1, label: 'Airs Tomorrow', formattedShort, urgency: 'soon' };
+            }
+            if (diffDays <= 7) {
+                return { diffDays, label: `In ${diffDays} days`, formattedShort, urgency: 'soon' };
+            }
+            if (diffDays <= 30) {
+                return { diffDays, label: `In ${diffDays} days`, formattedShort, urgency: 'upcoming' };
+            }
+            return { diffDays, label: formattedShort, formattedShort, urgency: 'future' };
+        }
+
+        // Fetch single show metadata + nextepisode from public TVmaze API
+        async function fetchShowScheduleFromTVmaze(title, forceRefresh = false) {
+            const key = normalizeTitleKey(title);
+            if (!key) return null;
+
+            const cached = scheduleCache[key];
+            if (!forceRefresh && cached && (Date.now() - cached.fetchedAt) < TVMAZE_CACHE_TTL_MS) {
+                return cached;
+            }
+
+            try {
+                const url = `https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(title.trim())}&embed=nextepisode`;
+                const response = await fetch(url);
+                if (!response.ok) {
+                    const notFoundEntry = {
+                        fetchedAt: Date.now(),
+                        notFound: true,
+                        status: 'Unknown',
+                        nextEpisode: null
+                    };
+                    scheduleCache[key] = notFoundEntry;
+                    saveScheduleCache();
+                    return notFoundEntry;
+                }
+
+                const data = await response.json();
+                const nextEpRaw = data?._embedded?.nextepisode || null;
+
+                const entry = {
+                    fetchedAt: Date.now(),
+                    notFound: false,
+                    tvmazeId: data.id,
+                    officialName: data.name || title,
+                    status: data.status || 'Unknown', // "Running", "Ended", "To Be Determined", "In Development"
+                    premiered: data.premiered || null,
+                    nextEpisode: nextEpRaw ? {
+                        id: nextEpRaw.id,
+                        name: nextEpRaw.name || 'TBA',
+                        season: nextEpRaw.season || 1,
+                        number: nextEpRaw.number || 1,
+                        airdate: nextEpRaw.airdate || null,
+                        airtime: nextEpRaw.airtime || '',
+                        airstamp: nextEpRaw.airstamp || null,
+                        summary: stripHtmlTags(nextEpRaw.summary || '')
+                    } : null
+                };
+
+                scheduleCache[key] = entry;
+                saveScheduleCache();
+                return entry;
+            } catch (err) {
+                console.warn(`TVmaze lookup failed for "${title}":`, err);
+                return cached || null;
+            }
+        }
+
+        // Sync schedules for all tracked shows (prioritizing Favorites first)
+        async function syncAllSchedules(forceRefresh = false) {
+            if (isRefreshingSchedules || shows.length === 0) return;
+            isRefreshingSchedules = true;
+
+            const refreshIcon = document.getElementById('refreshAirDatesIcon');
+            const radarPill = document.getElementById('radarStatusPill');
+            if (refreshIcon) refreshIcon.classList.add('fa-spin');
+            if (radarPill) radarPill.textContent = 'Checking TVmaze...';
+
+            // Prioritize Favorites first, then other tracked shows
+            const prioritized = [...shows].sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
+            const uniqueTitles = [...new Set(prioritized.map(s => s.title.trim()).filter(Boolean))];
+
+            let fetchedCount = 0;
+            for (const title of uniqueTitles) {
+                const key = normalizeTitleKey(title);
+                const cached = scheduleCache[key];
+                const needsFetch = forceRefresh || !cached || (Date.now() - cached.fetchedAt) >= TVMAZE_CACHE_TTL_MS;
+
+                if (needsFetch) {
+                    await fetchShowScheduleFromTVmaze(title, forceRefresh);
+                    fetchedCount++;
+                    // Polite 150ms pacing to respect TVmaze rate limits
+                    await new Promise(res => setTimeout(res, 150));
+                }
+            }
+
+            isRefreshingSchedules = false;
+            if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+            if (radarPill) radarPill.textContent = 'Live Schedule';
+
+            updateUI();
+            if (forceRefresh) {
+                showToast(`Air dates updated for ${uniqueTitles.length} show${uniqueTitles.length === 1 ? '' : 's'}!`);
+            }
+        }
+
+        window.refreshSingleShowAirDate = async function(id) {
+            const target = shows.find(s => s.id === id);
+            if (!target) return;
+            showToast(`Checking schedule for ${target.title}...`);
+            await fetchShowScheduleFromTVmaze(target.title, true);
+            updateUI();
+            const info = scheduleCache[normalizeTitleKey(target.title)];
+            if (info?.nextEpisode?.airdate) {
+                const rel = getRelativeDateInfo(info.nextEpisode.airdate);
+                showToast(`${target.title}: ${formatEpisodeCode(info.nextEpisode.season, info.nextEpisode.number)} on ${rel.formattedShort}`);
+            } else if (info?.status) {
+                showToast(`${target.title}: Status is "${info.status}"`);
+            }
+        };
+
+        // Generate and Download .ics Calendar Invite for an Upcoming Episode
+        window.downloadEpisodeICS = function(title, season, number, epName, airdateStr, platform) {
+            if (!airdateStr) return;
+            const cleanDate = airdateStr.replace(/-/g, '');
+            // Next day for all-day DTEND
+            const parts = airdateStr.split('-').map(Number);
+            const endObj = new Date(parts[0], parts[1] - 1, parts[2] + 1);
+            const endY = endObj.getFullYear();
+            const endM = String(endObj.getMonth() + 1).padStart(2, '0');
+            const endD = String(endObj.getDate()).padStart(2, '0');
+            const cleanEndDate = `${endY}${endM}${endD}`;
+
+            const epCode = formatEpisodeCode(season, number);
+            const summary = `${title} — ${epCode}${epName && epName !== 'TBA' ? `: ${epName}` : ''} (${platform})`;
+            const description = `New episode of ${title} (${epCode}) streaming on ${platform}. Tracked via StreamVault.`;
+            const uid = `streamvault-${cleanDate}-${title.replace(/\W+/g, '').toLowerCase()}@streamvault.app`;
+
+            const icsContent = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//StreamVault//TV Show Tracker//EN',
+                'BEGIN:VEVENT',
+                `UID:${uid}`,
+                `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`,
+                `DTSTART;VALUE=DATE:${cleanDate}`,
+                `DTEND;VALUE=DATE:${cleanEndDate}`,
+                `SUMMARY:${summary}`,
+                `DESCRIPTION:${description}`,
+                'END:VEVENT',
+                'END:VCALENDAR'
+            ].join('\r\n');
+
+            const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${title.replace(/\W+/g, '_')}_${epCode}.ics`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast(`Calendar reminder saved for ${title} (${epCode})!`);
+        };
+
+        // Platform Badge Styling Helper
+        function getPlatformBadge(platform) {
+            switch (platform) {
+                case 'Netflix':
+                    return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-950/70 text-red-400 border border-red-700/50">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Netflix
+                            </span>`;
+                case 'Apple TV+':
+                    return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-100 border border-slate-600/60">
+                                <span class="w-1.5 h-1.5 rounded-full bg-white"></span> Apple TV+
+                            </span>`;
+                case 'Prime Video':
+                    return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-950/70 text-sky-300 border border-sky-700/50">
+                                <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span> Prime Video
+                            </span>`;
+                case 'HBO':
+                    return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-950/70 text-purple-300 border border-purple-700/50">
+                                <span class="w-1.5 h-1.5 rounded-full bg-purple-400"></span> HBO
+                            </span>`;
+                default:
+                    return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300">${escapeHtml(platform)}</span>`;
+            }
+        }
+
+        // Status Badge Styling Helper
+        function getStatusBadge(status) {
+            switch (status) {
+                case 'Watching':
+                    return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                                <i class="fa-solid fa-circle-play text-[10px]"></i> Watching
+                            </span>`;
+                case 'Completed':
+                    return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                                <i class="fa-solid fa-circle-check text-[10px]"></i> Completed
+                            </span>`;
+                case 'Watchlist':
+                    return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                                <i class="fa-solid fa-bookmark text-[10px]"></i> Watchlist
+                            </span>`;
+                default:
+                    return '';
+            }
+        }
+
+        // Render Upcoming Episode / Air Date Banner inside a Show Card
+        function renderAirDateCardBanner(show) {
+            const info = scheduleCache[normalizeTitleKey(show.title)];
+
+            if (!info) {
+                return `
+                <button type="button" onclick="refreshSingleShowAirDate('${show.id}')" class="w-full text-left bg-cinema-950/60 hover:bg-cinema-950 border border-slate-800/80 rounded-xl px-3 py-2 flex items-center justify-between text-[11px] text-slate-400 transition-colors cursor-pointer" title="Click to check TVmaze schedule">
+                    <span class="flex items-center gap-1.5"><i class="fa-regular fa-calendar text-slate-500"></i> Check air date schedule</span>
+                    <i class="fa-solid fa-rotate text-[10px] text-slate-500"></i>
+                </button>`;
+            }
+
+            if (info.nextEpisode && info.nextEpisode.airdate) {
+                const ep = info.nextEpisode;
+                const rel = getRelativeDateInfo(ep.airdate, ep.airstamp);
+                const epCode = formatEpisodeCode(ep.season, ep.number);
+
+                let badgeStyle = "bg-indigo-500/20 text-indigo-300 border-indigo-500/30";
+                if (rel.urgency === 'today') badgeStyle = "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 animate-pulse";
+                else if (rel.urgency === 'soon') badgeStyle = "bg-amber-500/20 text-amber-300 border-amber-500/40";
+
+                const tooltipText = ep.summary ? `${epCode}: ${ep.name} — ${ep.summary}` : `${epCode}: ${ep.name}`;
+
+                return `
+                <div class="bg-gradient-to-r from-indigo-950/60 to-cinema-950/90 border border-indigo-500/30 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2" title="${escapeHtml(tooltipText)}">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300">${epCode}</span>
+                            <span class="text-xs font-semibold text-white truncate max-w-[155px]">${escapeHtml(ep.name)}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
+                            <i class="fa-regular fa-calendar text-indigo-400 text-[10px]"></i>
+                            <span>${rel.formattedShort}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="px-2 py-1 rounded-lg text-[10px] font-bold border ${badgeStyle}">
+                            ${rel.label}
+                        </span>
+                        <button type="button" onclick="downloadEpisodeICS('${escapeHtml(show.title).replace(/'/g, "\\'")}', ${ep.season}, ${ep.number}, '${escapeHtml(ep.name).replace(/'/g, "\\'")}', '${ep.airdate}', '${escapeHtml(show.platform)}')" class="w-7 h-7 rounded-lg bg-cinema-800 hover:bg-indigo-600 text-slate-300 hover:text-white flex items-center justify-center text-[11px] transition-colors cursor-pointer" title="Download .ics Calendar Reminder">
+                            <i class="fa-solid fa-calendar-plus"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }
+
+            if (info.status === 'Running' || info.status === 'To Be Determined' || info.status === 'In Development') {
+                return `
+                <div onclick="refreshSingleShowAirDate('${show.id}')" class="bg-cinema-950/70 hover:bg-cinema-950 border border-amber-500/20 rounded-xl px-3 py-2 flex items-center justify-between text-[11px] cursor-pointer transition-colors" title="Click to re-check TVmaze schedule">
+                    <span class="flex items-center gap-1.5 text-amber-300/90 font-medium">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                        Renewed / Next Season TBA
+                    </span>
+                    <span class="text-[10px] text-slate-500 hover:text-slate-300"><i class="fa-solid fa-rotate"></i></span>
+                </div>`;
+            }
+
+            if (info.status === 'Ended') {
+                return `
+                <div class="bg-cinema-950/50 border border-slate-800/70 rounded-xl px-3 py-2 flex items-center justify-between text-[11px] text-slate-400">
+                    <span class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-flag-checkered text-slate-500 text-[10px]"></i>
+                        Series Ended
+                    </span>
+                    <span class="text-[10px] text-slate-500">Complete Run</span>
+                </div>`;
+            }
+
+            return `
+            <div onclick="refreshSingleShowAirDate('${show.id}')" class="bg-cinema-950/50 border border-slate-800/70 rounded-xl px-3 py-2 flex items-center justify-between text-[11px] text-slate-500 cursor-pointer">
+                <span>No upcoming air date listed</span>
+                <i class="fa-solid fa-rotate text-[10px]"></i>
+            </div>`;
+        }
+
+        // Render Star Icons
+        function renderStars(rating) {
+            if (!rating || rating === 0) {
+                return `<span class="text-xs text-slate-500 italic">Unrated</span>`;
+            }
+            let starsHtml = '<div class="flex items-center gap-0.5 text-amber-400 text-xs" title="' + rating + ' out of 5 stars">';
+            for (let i = 1; i <= 5; i++) {
+                if (i <= rating) {
+                    starsHtml += `<i class="fa-solid fa-star"></i>`;
+                } else {
+                    starsHtml += `<i class="fa-regular fa-star text-slate-600"></i>`;
+                }
+            }
+            starsHtml += '</div>';
+            return starsHtml;
+        }
+
+        // Update Dashboard Counters
+        function updateStats() {
+            const total = shows.length;
+            const favorites = shows.filter(s => Boolean(s.favorite)).length;
+            const completed = shows.filter(s => s.status === 'Completed').length;
+            const watching = shows.filter(s => s.status === 'Watching').length;
+            const watchlist = shows.filter(s => s.status === 'Watchlist').length;
+
+            const netflix = shows.filter(s => s.platform === 'Netflix').length;
+            const apple = shows.filter(s => s.platform === 'Apple TV+').length;
+            const prime = shows.filter(s => s.platform === 'Prime Video').length;
+            const hbo = shows.filter(s => s.platform === 'HBO').length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statFavorites').textContent = favorites;
+            document.getElementById('statCompleted').textContent = `${completed} watched`;
+            document.getElementById('statWatching').textContent = watching;
+            document.getElementById('statWatchlist').textContent = `${watchlist} watchlist`;
+
+            document.getElementById('statNetflix').textContent = netflix;
+            document.getElementById('statApple').textContent = apple;
+            document.getElementById('statPrime').textContent = prime;
+            document.getElementById('statHBO').textContent = hbo;
+        }
+
+        // Render Upcoming Episodes Radar Strip at Top of Dashboard
+        function renderUpcomingRadar() {
+            const radarList = document.getElementById('upcomingRadarList');
+            const candidateShows = radarScopeFavoritesOnly
+                ? shows.filter(s => Boolean(s.favorite))
+                : shows;
+
+            const withSchedule = [];
+            const renewedTba = [];
+
+            candidateShows.forEach(show => {
+                const info = scheduleCache[normalizeTitleKey(show.title)];
+                if (info?.nextEpisode?.airdate) {
+                    const rel = getRelativeDateInfo(info.nextEpisode.airdate, info.nextEpisode.airstamp);
+                    if (rel && rel.diffDays >= -1) {
+                        withSchedule.push({ show, ep: info.nextEpisode, rel });
+                    }
+                } else if (info && (info.status === 'Running' || info.status === 'To Be Determined')) {
+                    renewedTba.push({ show, status: info.status });
+                }
+            });
+
+            // Sort confirmed episodes chronologically by airdate
+            withSchedule.sort((a, b) => a.ep.airdate.localeCompare(b.ep.airdate));
+
+            if (withSchedule.length === 0 && renewedTba.length === 0) {
+                radarList.innerHTML = `
+                <div class="col-span-full bg-cinema-950/60 border border-dashed border-slate-800 rounded-xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                    <span>
+                        ${radarScopeFavoritesOnly
+                            ? 'No favorited shows have scheduled episodes right now. Favorite a running show with the <i class="fa-solid fa-heart text-rose-400"></i> icon or switch to <strong>All Tracked</strong>.'
+                            : 'No upcoming episodes found for your tracked shows yet. Try clicking <strong>Refresh Air Dates</strong>.'}
+                    </span>
+                </div>`;
+                return;
+            }
+
+            const cardsHtml = [];
+
+            // Render confirmed upcoming episode cards first
+            withSchedule.forEach(({ show, ep, rel }) => {
+                const epCode = formatEpisodeCode(ep.season, ep.number);
+                let pillClass = "bg-indigo-500/20 text-indigo-300 border-indigo-500/30";
+                if (rel.urgency === 'today') pillClass = "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+                else if (rel.urgency === 'soon') pillClass = "bg-amber-500/20 text-amber-300 border-amber-500/40";
+
+                cardsHtml.push(`
+                <div class="bg-cinema-950/85 border border-indigo-500/30 rounded-xl p-3 flex flex-col justify-between gap-2.5 hover:border-indigo-400/50 transition-all">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                ${show.favorite ? '<i class="fa-solid fa-heart text-rose-400 text-[11px]" title="Favorite"></i>' : ''}
+                                <h3 class="text-sm font-bold text-white truncate">${escapeHtml(show.title)}</h3>
+                            </div>
+                            <p class="text-xs text-indigo-300 font-semibold mt-0.5 truncate">
+                                ${epCode} • <span class="text-slate-300 font-normal">${escapeHtml(ep.name)}</span>
+                            </p>
+                        </div>
+                        <span class="shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-bold border ${pillClass}">
+                            ${rel.label}
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px]">
+                        <div class="flex items-center gap-2">
+                            ${getPlatformBadge(show.platform)}
+                            <span class="text-slate-400">${rel.formattedShort}</span>
+                        </div>
+                        <button type="button" onclick="downloadEpisodeICS('${escapeHtml(show.title).replace(/'/g, "\\'")}', ${ep.season}, ${ep.number}, '${escapeHtml(ep.name).replace(/'/g, "\\'")}', '${ep.airdate}', '${escapeHtml(show.platform)}')" class="px-2 py-1 rounded-lg bg-cinema-800 hover:bg-indigo-600 text-slate-200 hover:text-white font-medium flex items-center gap-1 transition-colors cursor-pointer" title="Add to Calendar (.ics)">
+                            <i class="fa-solid fa-calendar-plus text-[10px]"></i>
+                            <span>.ics</span>
+                        </button>
+                    </div>
+                </div>`);
+            });
+
+            // Fill remaining slots (up to 6 total cards) with Renewed / TBA shows
+            const remainingSlots = Math.max(0, 6 - cardsHtml.length);
+            renewedTba.slice(0, remainingSlots).forEach(({ show }) => {
+                cardsHtml.push(`
+                <div class="bg-cinema-950/65 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                ${show.favorite ? '<i class="fa-solid fa-heart text-rose-400 text-[11px]" title="Favorite"></i>' : ''}
+                                <h3 class="text-sm font-bold text-white truncate">${escapeHtml(show.title)}</h3>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">Currently at S${show.season} • E${show.episode}</p>
+                        </div>
+                        <span class="shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-500/10 text-amber-300/90 border border-amber-500/20">
+                            Next Ep TBA
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px]">
+                        ${getPlatformBadge(show.platform)}
+                        <button type="button" onclick="refreshSingleShowAirDate('${show.id}')" class="text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer">
+                            <i class="fa-solid fa-rotate text-[10px]"></i>
+                            <span>Re-check</span>
+                        </button>
+                    </div>
+                </div>`);
+            });
+
+            radarList.innerHTML = cardsHtml.join('');
+        }
+
+        // Render Filtered & Sorted Shows Grid
+        function renderShows() {
+            const query = searchQuery.trim().toLowerCase();
+
+            let filtered = shows.filter(show => {
+                const matchesPlatform = activePlatform === 'ALL' || show.platform === activePlatform;
+                const matchesStatus = activeStatus === 'ALL' || show.status === activeStatus;
+                const matchesFavorite = !filterFavoritesOnly || Boolean(show.favorite);
+                const matchesQuery = !query ||
+                    show.title.toLowerCase().includes(query) ||
+                    (show.notes && show.notes.toLowerCase().includes(query)) ||
+                    show.platform.toLowerCase().includes(query);
+                return matchesPlatform && matchesStatus && matchesFavorite && matchesQuery;
+            });
+
+            // Apply Sorting
+            filtered.sort((a, b) => {
+                if (sortBy === 'airdate') {
+                    const infoA = scheduleCache[normalizeTitleKey(a.title)];
+                    const infoB = scheduleCache[normalizeTitleKey(b.title)];
+                    const dateA = infoA?.nextEpisode?.airdate || '9999-12-31';
+                    const dateB = infoB?.nextEpisode?.airdate || '9999-12-31';
+                    if (dateA !== dateB) return dateA.localeCompare(dateB);
+                    // Secondary sort: Running/TBA before Ended
+                    const rankA = (infoA?.status === 'Running' || infoA?.status === 'To Be Determined') ? 1 : 2;
+                    const rankB = (infoB?.status === 'Running' || infoB?.status === 'To Be Determined') ? 1 : 2;
+                    if (rankA !== rankB) return rankA - rankB;
+                    return a.title.localeCompare(b.title);
+                }
+                if (sortBy === 'rating') {
+                    return (b.rating || 0) - (a.rating || 0) || (b.updatedAt || 0) - (a.updatedAt || 0);
+                }
+                if (sortBy === 'title') {
+                    return a.title.localeCompare(b.title);
+                }
+                return (b.updatedAt || 0) - (a.updatedAt || 0);
+            });
+
+            if (filtered.length === 0) {
+                showsGrid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            showsGrid.innerHTML = filtered.map(show => {
+                const isFav = Boolean(show.favorite);
+                return `
+                <article class="group bg-cinema-900/90 hover:bg-cinema-800/70 border ${isFav ? 'border-rose-500/35 hover:border-rose-400/50' : 'border-slate-800/90 hover:border-slate-700'} rounded-2xl p-5 flex flex-col justify-between transition-all duration-200 shadow-md hover:shadow-xl">
+                    <div>
+                        <!-- Top Row: Platform & Status Badges + Favorite Toggle -->
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            ${getPlatformBadge(show.platform)}
+                            <div class="flex items-center gap-1.5">
+                                ${getStatusBadge(show.status)}
+                                <button onclick="toggleFavorite('${show.id}')" title="${isFav ? 'Remove from Favorites' : 'Add to Favorites'}" class="w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${isFav ? 'bg-rose-500/20 text-rose-400 hover:bg-rose-500/30' : 'bg-cinema-950/70 text-slate-500 hover:text-rose-400 border border-slate-800'}">
+                                    <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Show Title -->
+                        <h3 class="text-lg font-bold text-white group-hover:text-indigo-300 transition-colors leading-snug mb-1.5">
+                            ${escapeHtml(show.title)}
+                        </h3>
+
+                        <!-- Star Rating -->
+                        <div class="mb-3">
+                            ${renderStars(show.rating)}
+                        </div>
+
+                        <!-- Live Upcoming Episode / Series Status Banner -->
+                        <div class="mb-3">
+                            ${renderAirDateCardBanner(show)}
+                        </div>
+
+                        <!-- Optional Notes -->
+                        ${show.notes ? `<p class="text-xs text-slate-400 line-clamp-2 leading-relaxed mb-4 bg-cinema-950/60 p-2.5 rounded-xl border border-slate-800/60">${escapeHtml(show.notes)}</p>` : `<div class="mb-2"></div>`}
+                    </div>
+
+                    <!-- Footer: Episode Progress & Quick Actions -->
+                    <div class="pt-3.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                        <!-- Season & Episode Counter -->
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-semibold text-slate-300 bg-cinema-950 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                                S${show.season || 1} • E${show.episode ?? 1}
+                            </span>
+                            <button onclick="incrementEpisode('${show.id}')" title="Mark next episode watched" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs font-semibold border border-indigo-500/30 transition-all cursor-pointer flex items-center gap-1">
+                                <i class="fa-solid fa-plus text-[10px]"></i> Ep
+                            </button>
+                        </div>
+
+                        <!-- Edit & Delete Actions -->
+                        <div class="flex items-center gap-1">
+                            <button onclick="openEditModal('${show.id}')" title="Edit show" class="w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/60 flex items-center justify-center transition-colors cursor-pointer">
+                                <i class="fa-solid fa-pen text-xs"></i>
+                            </button>
+                            <button onclick="promptDeleteShow('${show.id}')" title="Delete show" class="w-8 h-8 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 flex items-center justify-center transition-colors cursor-pointer">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            `}).join('');
+        }
+
+        function updateUI() {
+            updateStats();
+            renderUpcomingRadar();
+            renderShows();
+        }
+
+        // CRUD Operations
+        async function saveShowData(formData, existingId) {
+            const payload = {
+                title: formData.title,
+                platform: formData.platform,
+                status: formData.status,
+                season: Number(formData.season) || 1,
+                episode: Number(formData.episode) || 0,
+                rating: Number(formData.rating) || 0,
+                favorite: Boolean(formData.favorite),
+                notes: formData.notes || '',
+                updatedAt: Date.now()
+            };
+
+            if (useCloudStorage && currentUser && db) {
+                try {
+                    if (existingId) {
+                        const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'tv_shows', existingId);
+                        await updateDoc(docRef, payload);
+                        showToast("Show updated!");
+                    } else {
+                        const showsColRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'tv_shows');
+                        await addDoc(showsColRef, payload);
+                        showToast("Show added to vault!");
+                    }
+                } catch (err) {
+                    console.error("Save error:", err);
+                    showToast("Error saving show", "error");
+                }
+            } else {
+                // In-memory + localStorage state update
+                if (existingId) {
+                    const idx = shows.findIndex(s => s.id === existingId);
+                    if (idx !== -1) shows[idx] = { id: existingId, ...payload };
+                    showToast("Show updated!");
+                } else {
+                    shows.unshift({ id: 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), ...payload });
+                    showToast("Show added to vault!");
+                }
+                persistLocalShows();
+                updateUI();
+            }
+
+            // Trigger background TVmaze lookup for newly saved/edited show title
+            fetchShowScheduleFromTVmaze(payload.title, false).then(() => updateUI());
+        }
+
+        window.toggleFavorite = async function(id) {
+            const target = shows.find(s => s.id === id);
+            if (!target) return;
+
+            const nextFav = !Boolean(target.favorite);
+
+            if (useCloudStorage && currentUser && db) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'tv_shows', id);
+                    await updateDoc(docRef, {
+                        favorite: nextFav,
+                        updatedAt: Date.now()
+                    });
+                    showToast(nextFav ? `Added ${target.title} to Favorites` : `Removed ${target.title} from Favorites`);
+                } catch (err) {
+                    console.error("Favorite toggle error:", err);
+                }
+            } else {
+                target.favorite = nextFav;
+                target.updatedAt = Date.now();
+                persistLocalShows();
+                updateUI();
+                showToast(nextFav ? `Added ${target.title} to Favorites` : `Removed ${target.title} from Favorites`);
+            }
+
+            if (nextFav) {
+                fetchShowScheduleFromTVmaze(target.title, false).then(() => updateUI());
+            }
+        };
+
+        window.incrementEpisode = async function(id) {
+            const target = shows.find(s => s.id === id);
+            if (!target) return;
+
+            const nextEp = (Number(target.episode) || 0) + 1;
+            const nextStatus = target.status === 'Watchlist' ? 'Watching' : target.status;
+
+            if (useCloudStorage && currentUser && db) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'tv_shows', id);
+                    await updateDoc(docRef, {
+                        episode: nextEp,
+                        status: nextStatus,
+                        updatedAt: Date.now()
+                    });
+                    showToast(`${target.title}: Episode ${nextEp}`);
+                } catch (err) {
+                    console.error("Increment error:", err);
+                }
+            } else {
+                target.episode = nextEp;
+                target.status = nextStatus;
+                target.updatedAt = Date.now();
+                persistLocalShows();
+                updateUI();
+                showToast(`${target.title}: Episode ${nextEp}`);
+            }
+        };
+
+        window.promptDeleteShow = function(id) {
+            const target = shows.find(s => s.id === id);
+            if (!target) return;
+            showToDeleteId = id;
+            document.getElementById('deleteShowTitle').textContent = target.title;
+            deleteModal.classList.remove('hidden');
+            deleteModal.classList.add('flex');
+        };
+
+        async function confirmDelete() {
+            if (!showToDeleteId) return;
+            const id = showToDeleteId;
+            closeDeleteModal();
+
+            if (useCloudStorage && currentUser && db) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'tv_shows', id);
+                    await deleteDoc(docRef);
+                    showToast("Show removed");
+                } catch (err) {
+                    console.error("Delete error:", err);
+                }
+            } else {
+                shows = shows.filter(s => s.id !== id);
+                persistLocalShows();
+                updateUI();
+                showToast("Show removed");
+            }
+        }
+
+        // Modal Handlers
+        function openAddModal() {
+            document.getElementById('modalTitle').innerHTML = `<i class="fa-solid fa-tv text-indigo-400"></i><span>Add New Show</span>`;
+            document.getElementById('showIdInput').value = '';
+            showForm.reset();
+            document.querySelector('input[name="platform"][value="Netflix"]').checked = true;
+            document.getElementById('favoriteInput').checked = false;
+            document.getElementById('seasonInput').value = 1;
+            document.getElementById('episodeInput').value = 1;
+            setStarSelector(0);
+            showModal.classList.remove('hidden');
+            showModal.classList.add('flex');
+            setTimeout(() => document.getElementById('titleInput').focus(), 50);
+        }
+
+        window.openEditModal = function(id) {
+            const target = shows.find(s => s.id === id);
+            if (!target) return;
+
+            document.getElementById('modalTitle').innerHTML = `<i class="fa-solid fa-pen-to-square text-indigo-400"></i><span>Edit Show</span>`;
+            document.getElementById('showIdInput').value = target.id;
+            document.getElementById('titleInput').value = target.title;
+            document.getElementById('favoriteInput').checked = Boolean(target.favorite);
+
+            const radio = document.querySelector(`input[name="platform"][value="${target.platform}"]`);
+            if (radio) radio.checked = true;
+
+            document.getElementById('statusInput').value = target.status || 'Watching';
+            document.getElementById('seasonInput').value = target.season || 1;
+            document.getElementById('episodeInput').value = target.episode ?? 1;
+            document.getElementById('notesInput').value = target.notes || '';
+            setStarSelector(target.rating || 0);
+
+            showModal.classList.remove('hidden');
+            showModal.classList.add('flex');
+        };
+
+        function closeShowModal() {
+            showModal.classList.add('hidden');
+            showModal.classList.remove('flex');
+        }
+
+        function closeDeleteModal() {
+            showToDeleteId = null;
+            deleteModal.classList.add('hidden');
+            deleteModal.classList.remove('flex');
+        }
+
+        // Star Rating Selector Logic
+        function setStarSelector(val) {
+            document.getElementById('ratingInput').value = val;
+            document.querySelectorAll('#starRatingSelector .star-btn').forEach(btn => {
+                const starVal = Number(btn.dataset.star);
+                if (starVal <= val) {
+                    btn.classList.remove('text-slate-600');
+                    btn.classList.add('text-amber-400');
+                } else {
+                    btn.classList.add('text-slate-600');
+                    btn.classList.remove('text-amber-400');
+                }
+            });
+        }
+
+        // Toast Feedback
+        let toastTimer = null;
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMessage').textContent = msg;
+
+            if (type === 'error') {
+                icon.className = 'fa-solid fa-circle-exclamation text-red-400';
+            } else {
+                icon.className = 'fa-solid fa-circle-check text-emerald-400';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        // HTML Sanitization Helper
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // ==========================================
+        // CSV / EXCEL IMPORT & EXPORT ENGINE
+        // ==========================================
+        const importModal = document.getElementById('importModal');
+        const importFileInput = document.getElementById('importFileInput');
+        const dropZone = document.getElementById('dropZone');
+        const importUploadSection = document.getElementById('importUploadSection');
+        const importPreviewSection = document.getElementById('importPreviewSection');
+        const importPreviewBody = document.getElementById('importPreviewBody');
+        const confirmImportBtn = document.getElementById('confirmImportBtn');
+        const duplicatePolicySelect = document.getElementById('duplicatePolicySelect');
+        const netflixDefaultStatus = document.getElementById('netflixDefaultStatus');
+        const netflixContentFilter = document.getElementById('netflixContentFilter');
+        const exportDropdown = document.getElementById('exportDropdown');
+
+        function openImportModal() {
+            resetImportState();
+            importModal.classList.remove('hidden');
+            importModal.classList.add('flex');
+        }
+
+        function closeImportModal() {
+            importModal.classList.add('hidden');
+            importModal.classList.remove('flex');
+        }
+
+        function resetImportState() {
+            parsedImportShows = [];
+            rawNetflixRowsCache = [];
+            detectedImportMode = "CUSTOM";
+            importFileInput.value = '';
+            importUploadSection.classList.remove('hidden');
+            importPreviewSection.classList.add('hidden');
+            confirmImportBtn.disabled = true;
+            document.getElementById('confirmImportBtnText').textContent = 'Import Shows';
+        }
+
+        function normalizePlatformName(raw) {
+            if (!raw) return 'Netflix';
+            const val = String(raw).trim().toLowerCase();
+            if (val.includes('netflix')) return 'Netflix';
+            if (val.includes('apple')) return 'Apple TV+';
+            if (val.includes('prime') || val.includes('amazon')) return 'Prime Video';
+            if (val.includes('hbo') || val.includes('max')) return 'HBO';
+            return 'Netflix';
+        }
+
+        function normalizeStatusName(raw) {
+            if (!raw) return 'Watching';
+            const val = String(raw).trim().toLowerCase();
+            if (val.includes('complet') || val.includes('finish') || val.includes('watched') || val === 'done') return 'Completed';
+            if (val.includes('list') || val.includes('plan') || val.includes('queue') || val.includes('to watch')) return 'Watchlist';
+            return 'Watching';
+        // Parse Netflix's official ViewingActivity.csv rows with smart episode/season grouping
+        function parseNetflixViewingActivity(rows, seriesOnly = true) {
+            const grouped = new Map();
+
+            rows.forEach(row => {
+                const rawTitle = (row.Title || row.title || '').toString().trim();
+                const rawDate = (row.Date || row.date || '').toString().trim();
+                if (!rawTitle) return;
+
+                const parts = rawTitle.split(':').map(p => p.trim()).filter(Boolean);
+                let baseTitle = rawTitle;
+                let seasonNum = 1;
+                let isEpisodic = false;
+
+                if (parts.length >= 2) {
+                    const secondPart = parts[1];
+                    const seasonMatch = secondPart.match(/^(?:Season|Series|Part|Book|Volume|Vol\.?)\s*(\d+)/i);
+                    const episodeMatch = secondPart.match(/^(?:Episode|Chapter|Ep\.?)\s*\d+/i);
+                    const limitedMatch = /^(?:Limited Series|Miniseries|Collection)$/i.test(secondPart);
+
+                    if (seasonMatch) {
+                        baseTitle = parts[0];
+                        seasonNum = parseInt(seasonMatch[1], 10) || 1;
+                        isEpisodic = true;
+                    } else if (episodeMatch || limitedMatch) {
+                        baseTitle = parts[0];
+                        seasonNum = 1;
+                        isEpisodic = true;
+                    } else if (parts.length >= 3) {
+                        baseTitle = parts[0];
+                        isEpisodic = true;
+                    }
+                }
+
+                const key = baseTitle.toLowerCase();
+                if (!grouped.has(key)) {
+                    grouped.set(key, {
+                        title: baseTitle,
+                        platform: 'Netflix',
+                        status: netflixDefaultStatus.value || 'Completed',
+                        season: seasonNum,
+                        episodeCount: 0,
+                        isEpisodic: isEpisodic,
+                        uniqueEpisodes: new Set(),
+                        latestDate: rawDate,
+                        rating: 0,
+                        favorite: false,
+                        notes: ''
+                    });
+                }
+
+                const entry = grouped.get(key);
+                if (isEpisodic) entry.isEpisodic = true;
+                entry.uniqueEpisodes.add(rawTitle);
+                entry.episodeCount = entry.uniqueEpisodes.size;
+                if (seasonNum > entry.season) {
+                    entry.season = seasonNum;
+                }
+                if (rawDate && (!entry.latestDate || rawDate > entry.latestDate)) {
+                    entry.latestDate = rawDate;
+                }
+            });
+
+            let items = Array.from(grouped.values());
+            if (seriesOnly) {
+                items = items.filter(item => item.isEpisodic || item.episodeCount > 1);
+            }
+
+            return items.map(item => ({
+                title: item.title,
+                platform: 'Netflix',
+                status: netflixDefaultStatus.value || 'Completed',
+                season: item.season,
+                episode: item.episodeCount || 1,
+                rating: 0,
+                favorite: false,
+                notes: item.latestDate
+                    ? `Imported from Netflix (${item.episodeCount} ep${item.episodeCount === 1 ? '' : 's'} logged, last watched ${item.latestDate})`
+                    : `Imported from Netflix (${item.episodeCount} ep${item.episodeCount === 1 ? '' : 's'} logged)`
+            }));
+        }
+
+        // Parse Custom Multi-Platform CSV / Excel rows
+        function parseCustomSpreadsheet(rows) {
+            const results = [];
+            rows.forEach(row => {
+                // Case-insensitive column lookup
+                const normRow = {};
+                Object.keys(row).forEach(k => {
+                    normRow[k.trim().toLowerCase()] = row[k];
+                });
+
+                const title = (normRow['title'] || normRow['show'] || normRow['show title'] || normRow['name'] || '').toString().trim();
+                if (!title) return;
+
+                const platform = normalizePlatformName(normRow['platform'] || normRow['service'] || normRow['streaming service']);
+                const status = normalizeStatusName(normRow['status'] || normRow['watch status']);
+                const season = Math.max(1, parseInt(normRow['season'] || normRow['current season'], 10) || 1);
+                const episode = Math.max(0, parseInt(normRow['episode'] || normRow['current episode'] || normRow['episodes watched'] || normRow['total episodes'], 10) || 1);
+                const rawRating = parseFloat(normRow['rating'] || normRow['stars'] || 0);
+                const rating = isNaN(rawRating) ? 0 : Math.min(5, Math.max(0, Math.round(rawRating)));
+                const rawFav = String(normRow['favorite'] || normRow['fav'] || normRow['following'] || '').trim().toLowerCase();
+                const favorite = ['true', 'yes', '1', 'y', 'favorite'].includes(rawFav);
+                const notes = (normRow['notes'] || normRow['review'] || normRow['comments'] || '').toString().trim();
+
+                results.push({ title, platform, status, season, episode, rating, favorite, notes });
+            });
+            return results;
+        }
+
+        // Handle Uploaded File via SheetJS
+        function processImportFile(file) {
+            if (!file) return;
+            if (typeof XLSX === 'undefined') {
+                showToast("Spreadsheet parser still loading, please try again.", "error");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const jsonRows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+                    if (!jsonRows || jsonRows.length === 0) {
+                        showToast("The uploaded file appears to be empty.", "error");
+                        return;
+                    }
+
+                    // Detect if this is Netflix's official ViewingActivity.csv
+                    // Netflix exports have exact headers ["Title", "Date"] and lack "Platform" or "Status"
+                    const headers = Object.keys(jsonRows[0]).map(h => h.trim().toLowerCase());
+                    const hasTitle = headers.includes('title');
+                    const hasDate = headers.includes('date');
+                    const hasPlatformOrStatus = headers.includes('platform') || headers.includes('status') || headers.includes('service');
+
+                    if (hasTitle && hasDate && !hasPlatformOrStatus && headers.length <= 4) {
+                        detectedImportMode = "NETFLIX";
+                        rawNetflixRowsCache = jsonRows;
+                        parsedImportShows = parseNetflixViewingActivity(rawNetflixRowsCache, netflixContentFilter.value === 'SERIES_ONLY');
+                        document.getElementById('detectedFormatBadge').textContent = "Netflix Viewing Activity Detected";
+                        document.getElementById('detectedFormatBadge').className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30";
+                        document.getElementById('netflixDefaultStatusWrap').classList.remove('hidden');
+                        document.getElementById('netflixContentFilterWrap').classList.remove('hidden');
+                    } else {
+                        detectedImportMode = "CUSTOM";
+                        rawNetflixRowsCache = [];
+                        parsedImportShows = parseCustomSpreadsheet(jsonRows);
+                        document.getElementById('detectedFormatBadge').textContent = "Custom Watchlist Spreadsheet";
+                        document.getElementById('detectedFormatBadge').className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30";
+                        document.getElementById('netflixDefaultStatusWrap').classList.add('hidden');
+                        document.getElementById('netflixContentFilterWrap').classList.add('hidden');
+                    }
+
+                    if (parsedImportShows.length === 0) {
+                        showToast("No valid TV shows found in file.", "error");
+                        return;
+                    }
+
+                    document.getElementById('importFileName').textContent = file.name;
+                    importUploadSection.classList.add('hidden');
+                    importPreviewSection.classList.remove('hidden');
+                    renderImportPreview();
+                } catch (err) {
+                    console.error("Import parse error:", err);
+                    showToast("Could not read file. Ensure it is a valid CSV or Excel file.", "error");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function renderImportPreview() {
+            const policy = duplicatePolicySelect.value;
+            const defaultNfStatus = netflixDefaultStatus.value;
+
+            if (detectedImportMode === "NETFLIX") {
+                if (rawNetflixRowsCache.length > 0) {
+                    parsedImportShows = parseNetflixViewingActivity(rawNetflixRowsCache, netflixContentFilter.value === 'SERIES_ONLY');
+                }
+                parsedImportShows.forEach(s => { s.status = defaultNfStatus; });
+            }
+
+            // Build fast lookup Set of existing shows so rendering hundreds of rows is instantaneous
+            const existingMap = new Set(
+                shows.map(s => `${s.title.trim().toLowerCase()}||${s.platform}`)
+            );
+
+            let existingMatches = 0;
+            let actionableCount = 0;
+            const previewLimit = 100;
+            const previewRowsHtml = [];
+
+            parsedImportShows.forEach((item, index) => {
+                const isMatch = existingMap.has(`${item.title.trim().toLowerCase()}||${item.platform}`);
+                if (isMatch) existingMatches++;
+
+                let matchBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-300">New</span>`;
+                let rowOpacity = "";
+
+                if (isMatch) {
+                    if (policy === 'skip') {
+                        matchBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-700 text-slate-400">Will Skip</span>`;
+                        rowOpacity = "opacity-50";
+                    } else if (policy === 'merge') {
+                        matchBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-300">Will Merge</span>`;
+                        actionableCount++;
+                    } else {
+                        matchBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-500/15 text-indigo-300">Add Copy</span>`;
+                        actionableCount++;
+                    }
+                } else {
+                    actionableCount++;
+                }
+
+                if (index < previewLimit) {
+                    previewRowsHtml.push(`
+                    <tr class="${rowOpacity} hover:bg-cinema-900/60">
+                        <td class="py-2.5 px-3 font-semibold text-white">${escapeHtml(item.title)}</td>
+                        <td class="py-2.5 px-3">${getPlatformBadge(item.platform)}</td>
+                        <td class="py-2.5 px-3">${escapeHtml(item.status)}</td>
+                        <td class="py-2.5 px-3 text-slate-300 font-medium">S${item.season} • E${item.episode}</td>
+                        <td class="py-2.5 px-3">${matchBadge}</td>
+                    </tr>
+                    `);
+                }
+            });
+
+            if (parsedImportShows.length > previewLimit) {
+                previewRowsHtml.push(`
+                <tr class="bg-cinema-900/80 text-center">
+                    <td colspan="5" class="py-2.5 px-3 text-slate-400 italic">
+                        Showing first ${previewLimit} of ${parsedImportShows.length} shows (all ${actionableCount} will be imported)
+                    </td>
+                </tr>`);
+            }
+
+            importPreviewBody.innerHTML = previewRowsHtml.join('');
+
+            document.getElementById('importSummaryText').textContent =
+                `Parsed ${parsedImportShows.length} show${parsedImportShows.length === 1 ? '' : 's'} from file`;
+
+            const dupNote = document.getElementById('duplicateCountNote');
+            if (existingMatches > 0) {
+                dupNote.textContent = `${existingMatches} already in your vault`;
+            } else {
+                dupNote.textContent = '';
+            }
+
+            confirmImportBtn.disabled = actionableCount === 0;
+            document.getElementById('confirmImportBtnText').textContent =
+                actionableCount > 0 ? `Import ${actionableCount} Show${actionableCount === 1 ? '' : 's'}` : 'Nothing to Import';
+        }
+
+        async function executeBulkImport() {
+            if (parsedImportShows.length === 0) return;
+            const policy = duplicatePolicySelect.value;
+            let importedCount = 0;
+            let mergedCount = 0;
+
+            confirmImportBtn.disabled = true;
+            document.getElementById('confirmImportBtnText').textContent = 'Importing...';
+
+            // Yield briefly so the "Importing..." button state paints immediately
+            await new Promise(resolve => setTimeout(resolve, 20));
+
+            const existingByKey = new Map(
+                shows.map(s => [`${s.title.trim().toLowerCase()}||${s.platform}`, s])
+            );
+            const now = Date.now();
+            const newEntries = [];
+
+            for (let i = 0; i < parsedImportShows.length; i++) {
+                const item = parsedImportShows[i];
+                const key = `${item.title.trim().toLowerCase()}||${item.platform}`;
+                const existing = existingByKey.get(key);
+
+                if (existing) {
+                    if (policy === 'skip') continue;
+                    if (policy === 'merge') {
+                        existing.status = item.status || existing.status;
+                        existing.season = Math.max(Number(existing.season) || 1, Number(item.season) || 1);
+                        existing.episode = (Number(item.season) > Number(existing.season))
+                            ? item.episode
+                            : Math.max(Number(existing.episode) || 0, Number(item.episode) || 0);
+                        existing.rating = item.rating > 0 ? item.rating : (existing.rating || 0);
+                        existing.favorite = Boolean(existing.favorite) || Boolean(item.favorite);
+                        existing.notes = existing.notes || item.notes || '';
+                        existing.updatedAt = now - i;
+                        mergedCount++;
+
+                        if (useCloudStorage && currentUser && db) {
+                            const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'tv_shows', existing.id);
+                            updateDoc(docRef, {
+                                status: existing.status,
+                                season: existing.season,
+                                episode: existing.episode,
+                                rating: existing.rating,
+                                favorite: existing.favorite,
+                                notes: existing.notes,
+                                updatedAt: existing.updatedAt
+                            }).catch(console.error);
+                        }
+                        continue;
+                    }
+                }
+
+                const payload = {
+                    title: item.title,
+                    platform: item.platform,
+                    status: item.status || 'Completed',
+                    season: Number(item.season) || 1,
+                    episode: Number(item.episode) || 1,
+                    rating: Number(item.rating) || 0,
+                    favorite: Boolean(item.favorite),
+                    notes: item.notes || '',
+                    updatedAt: now - i
+                };
+
+                if (useCloudStorage && currentUser && db) {
+                    const showsColRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'tv_shows');
+                    addDoc(showsColRef, payload).catch(console.error);
+                } else {
+                    newEntries.push({
+                        id: `local-${now}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+                        ...payload
+                    });
+                }
+                importedCount++;
+            }
+
+            if (!useCloudStorage) {
+                if (newEntries.length > 0) {
+                    shows = [...newEntries, ...shows];
+                }
+                persistLocalShows();
+                updateUI();
+            }
+
+            closeImportModal();
+            const summaryParts = [];
+            if (importedCount > 0) summaryParts.push(`${importedCount} added`);
+            if (mergedCount > 0) summaryParts.push(`${mergedCount} merged`);
+            showToast(summaryParts.length ? `Import complete (${summaryParts.join(', ')})!` : 'No new shows imported.');
+            syncAllSchedules(false);
+        }
+
+        // Download Sample Multi-Platform Excel Template
+        function downloadSampleTemplate() {
+            if (typeof XLSX === 'undefined') return;
+            const templateRows = [
+                { Title: "Severance", Platform: "Apple TV+", Status: "Watching", Season: 2, Episode: 4, Rating: 5, Favorite: "Yes", Notes: "Season 2 weekly release" },
+                { Title: "The Boys", Platform: "Prime Video", Status: "Completed", Season: 4, Episode: 8, Rating: 5, Favorite: "Yes", Notes: "Wild season finale" },
+                { Title: "The White Lotus", Platform: "HBO", Status: "Watchlist", Season: 1, Episode: 1, Rating: 0, Favorite: "No", Notes: "Up next" },
+                { Title: "Dark", Platform: "Netflix", Status: "Completed", Season: 3, Episode: 8, Rating: 5, Favorite: "Yes", Notes: "Best time travel show" }
+            ];
+            const ws = XLSX.utils.json_to_sheet(templateRows);
+            ws['!cols'] = [{ wch: 24 }, { wch: 15 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 35 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "StreamVault_Template");
+            XLSX.writeFile(wb, "StreamVault_Import_Template.xlsx");
+            showToast("Template downloaded!");
+        }
+
+        // Export Full Watchlist to Excel (.xlsx) or CSV (.csv)
+        function exportWatchlist(format = 'xlsx') {
+            if (typeof XLSX === 'undefined') {
+                showToast("Export library still loading, please try again.", "error");
+                return;
+            }
+            if (shows.length === 0) {
+                showToast("Your watchlist is empty—nothing to export.", "error");
+                return;
+            }
+
+            const exportRows = shows.map(s => ({
+                Title: s.title,
+                Platform: s.platform,
+                Status: s.status,
+                Season: s.season || 1,
+                Episode: s.episode ?? 1,
+                Rating: s.rating || 0,
+                Favorite: s.favorite ? 'Yes' : 'No',
+                Notes: s.notes || '',
+                LastUpdated: s.updatedAt ? new Date(s.updatedAt).toISOString().split('T')[0] : ''
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(exportRows);
+            ws['!cols'] = [
+                { wch: 28 }, // Title
+                { wch: 15 }, // Platform
+                { wch: 14 }, // Status
+                { wch: 10 }, // Season
+                { wch: 10 }, // Episode
+                { wch: 10 }, // Rating
+                { wch: 10 }, // Favorite
+                { wch: 42 }, // Notes
+                { wch: 14 }  // LastUpdated
+            ];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "My TV Shows");
+
+            const dateStamp = new Date().toISOString().split('T')[0];
+            if (format === 'csv') {
+                XLSX.writeFile(wb, `StreamVault_Backup_${dateStamp}.csv`, { bookType: 'csv' });
+                showToast("CSV backup downloaded!");
+            } else {
+                XLSX.writeFile(wb, `StreamVault_Backup_${dateStamp}.xlsx`);
+                showToast("Excel backup downloaded!");
+            }
+        }
+
+        // Event Listeners Setup
+        document.getElementById('openAddModalBtn').addEventListener('click', openAddModal);
+        document.getElementById('refreshAirDatesBtn').addEventListener('click', () => syncAllSchedules(true));
+        document.getElementById('openImportModalBtn').addEventListener('click', openImportModal);
+        document.getElementById('closeImportModalBtn').addEventListener('click', closeImportModal);
+        document.getElementById('cancelImportBtn').addEventListener('click', closeImportModal);
+        document.getElementById('chooseDifferentFileBtn').addEventListener('click', resetImportState);
+        document.getElementById('downloadTemplateBtn').addEventListener('click', downloadSampleTemplate);
+        document.getElementById('confirmImportBtn').addEventListener('click', executeBulkImport);
+
+        duplicatePolicySelect.addEventListener('change', renderImportPreview);
+        netflixDefaultStatus.addEventListener('change', renderImportPreview);
+        netflixContentFilter.addEventListener('change', renderImportPreview);
+
+        importFileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                processImportFile(e.target.files[0]);
+            }
+        });
+
+        // Drag and drop file support
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-indigo-500', 'bg-cinema-950');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-indigo-500', 'bg-cinema-950');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-indigo-500', 'bg-cinema-950');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                processImportFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        importModal.addEventListener('click', (e) => {
+            if (e.target === importModal) closeImportModal();
+        });
+
+        // Export Dropdown Toggle & Actions
+        document.getElementById('exportMenuBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            exportDropdown.classList.toggle('hidden');
+        });
+        document.addEventListener('click', () => {
+            exportDropdown.classList.add('hidden');
+        });
+        document.getElementById('exportExcelBtn').addEventListener('click', () => {
+            exportDropdown.classList.add('hidden');
+            exportWatchlist('xlsx');
+        });
+        document.getElementById('exportCsvBtn').addEventListener('click', () => {
+            exportDropdown.classList.add('hidden');
+            exportWatchlist('csv');
+        });
+
+        document.getElementById('closeModalBtn').addEventListener('click', closeShowModal);
+        document.getElementById('cancelModalBtn').addEventListener('click', closeShowModal);
+        document.getElementById('cancelDeleteBtn').addEventListener('click', closeDeleteModal);
+        document.getElementById('confirmDeleteBtn').addEventListener('click', confirmDelete);
+
+        // Close modals on backdrop click
+        showModal.addEventListener('click', (e) => {
+            if (e.target === showModal) closeShowModal();
+        });
+        deleteModal.addEventListener('click', (e) => {
+            if (e.target === deleteModal) closeDeleteModal();
+        });
+
+        // Star buttons in modal
+        document.querySelectorAll('#starRatingSelector .star-btn').forEach(btn => {
+            btn.addEventListener('click', () => setStarSelector(Number(btn.dataset.star)));
+        });
+        document.getElementById('clearRatingBtn').addEventListener('click', () => setStarSelector(0));
+
+        // Form submission
+        showForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const existingId = document.getElementById('showIdInput').value;
+            const title = document.getElementById('titleInput').value.trim();
+            if (!title) return;
+
+            const platform = document.querySelector('input[name="platform"]:checked').value;
+            const status = document.getElementById('statusInput').value;
+            const season = Math.max(1, parseInt(document.getElementById('seasonInput').value, 10) || 1);
+            const episode = Math.max(0, parseInt(document.getElementById('episodeInput').value, 10) || 0);
+            const rating = parseInt(document.getElementById('ratingInput').value, 10) || 0;
+            const favorite = document.getElementById('favoriteInput').checked;
+            const notes = document.getElementById('notesInput').value.trim();
+
+            closeShowModal();
+            await saveShowData({ title, platform, status, season, episode, rating, favorite, notes }, existingId);
+        });
+
+        // Favorites Only Filter & Stat Card Toggle
+        function setFavoritesFilter(enabled) {
+            filterFavoritesOnly = enabled;
+            const btn = document.getElementById('favoritesOnlyFilterBtn');
+            const statCard = document.getElementById('statFavoritesCard');
+            if (filterFavoritesOnly) {
+                btn.classList.add('bg-rose-500/20', 'text-rose-200', 'border-rose-500/50');
+                btn.classList.remove('bg-cinema-800', 'text-slate-300', 'border-slate-700/60');
+                statCard.classList.add('ring-2', 'ring-rose-500/50', 'bg-rose-950/20');
+            } else {
+                btn.classList.remove('bg-rose-500/20', 'text-rose-200', 'border-rose-500/50');
+                btn.classList.add('bg-cinema-800', 'text-slate-300', 'border-slate-700/60');
+                statCard.classList.remove('ring-2', 'ring-rose-500/50', 'bg-rose-950/20');
+            }
+            updateUI();
+        }
+
+        document.getElementById('favoritesOnlyFilterBtn').addEventListener('click', () => {
+            setFavoritesFilter(!filterFavoritesOnly);
+        });
+
+        document.getElementById('statFavoritesCard').addEventListener('click', () => {
+            setFavoritesFilter(!filterFavoritesOnly);
+        });
+
+        // Upcoming Episodes Radar Scope Toggle
+        document.getElementById('radarScopeFavBtn').addEventListener('click', () => {
+            radarScopeFavoritesOnly = true;
+            document.getElementById('radarScopeFavBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1.5';
+            document.getElementById('radarScopeAllBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all cursor-pointer';
+            renderUpcomingRadar();
+        });
+
+        document.getElementById('radarScopeAllBtn').addEventListener('click', () => {
+            radarScopeFavoritesOnly = false;
+            document.getElementById('radarScopeAllBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 transition-all cursor-pointer';
+            document.getElementById('radarScopeFavBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all cursor-pointer flex items-center gap-1.5';
+            renderUpcomingRadar();
+        });
+
+        // Platform filter pills
+        document.querySelectorAll('.platform-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.platform-filter-btn').forEach(b => {
+                    b.classList.remove('active', 'bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-600/20');
+                    b.classList.add('bg-cinema-800', 'text-slate-300');
+                });
+                btn.classList.add('active', 'bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-600/20');
+                btn.classList.remove('bg-cinema-800', 'text-slate-300');
+                activePlatform = btn.dataset.platform;
+                updateUI();
+            });
+        });
+
+        // Status filter tabs
+        document.querySelectorAll('.status-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.status-filter-btn').forEach(b => {
+                    b.classList.remove('active', 'bg-slate-700/80', 'text-white');
+                    b.classList.add('text-slate-400');
+                });
+                btn.classList.add('active', 'bg-slate-700/80', 'text-white');
+                btn.classList.remove('text-slate-400');
+                activeStatus = btn.dataset.status;
+                updateUI();
+            });
+        });
+
+        // Search input
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            if (searchQuery.length > 0) {
+                clearSearchBtn.classList.remove('hidden');
+            } else {
+                clearSearchBtn.classList.add('hidden');
+            }
+            updateUI();
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            searchQuery = '';
+            clearSearchBtn.classList.add('hidden');
+            updateUI();
+        });
+
+        // Sort select
+        sortSelect.addEventListener('change', (e) => {
+            sortBy = e.target.value;
+            updateUI();
+        });
+
+        // Reset filters button
+        document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+            activePlatform = 'ALL';
+            activeStatus = 'ALL';
+            setFavoritesFilter(false);
+            searchQuery = '';
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+
+            document.querySelectorAll('.platform-filter-btn').forEach(b => {
+                const isAll = b.dataset.platform === 'ALL';
+                b.classList.toggle('active', isAll);
+                b.classList.toggle('bg-indigo-600', isAll);
+                b.classList.toggle('text-white', isAll);
+                b.classList.toggle('bg-cinema-800', !isAll);
+                b.classList.toggle('text-slate-300', !isAll);
+            });
+
+            document.querySelectorAll('.status-filter-btn').forEach(b => {
+                const isAll = b.dataset.status === 'ALL';
+                b.classList.toggle('active', isAll);
+                b.classList.toggle('bg-slate-700/80', isAll);
+                b.classList.toggle('text-white', isAll);
+                b.classList.toggle('text-slate-400', !isAll);
+            });
+
+            updateUI();
+        });
+
+        // Start App
+        initStorage();
+    </script>
+</body>
+</html>
