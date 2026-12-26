@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f3eee4;
+  --paper-2: #e8e0d2;
+  --card: #fffaf3;
+  --ink: #241c14;
+  --muted: #6d6256;
+  --line: #ddd2c2;
+  --accent: #8c3d2f;
+  --accent-2: #2f4a3c;
+  --gold: #9a6b12;
+  --shadow: 0 10px 30px rgba(54, 38, 22, 0.08);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  min-height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans), "Source Sans 3", sans-serif;
+  background-image:
+    radial-gradient(circle at top left, rgba(140, 61, 47, 0.06), transparent 28%),
+    linear-gradient(180deg, #f7f2e9 0%, #f3eee4 100%);
+}
+
+button, a, input, select { min-height: 44px; }
+
+.serif { font-family: var(--font-serif), Fraunces, Georgia, serif; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.touch { min-height: 44px; min-width: 44px; }
